@@ -6,7 +6,11 @@ namespace DocumentLink.UI;
 
 public partial class ChangesWindow : Window
 {
-    public ChangesWindow() => InitializeComponent();
+    public ChangesWindow()
+    {
+        InitializeComponent();
+        ThemeManager.Register(this);
+    }
 
     private void Apply_Click(object sender, RoutedEventArgs e)
     {

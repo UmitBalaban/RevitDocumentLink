@@ -63,14 +63,17 @@ public static class ParamResolver
         }
         catch { }
 
+        var key = KeyOf(p, scope);
         return new ParamInfo
         {
-            Key = KeyOf(p, scope),
+            Key = key,
             Name = p.Definition.Name,
             DataType = typeLabel,
             Group = group,
             IsReadOnly = p.IsReadOnly,
             Unit = unit,
+            // Project parameters have a ParameterElement in the document; family parameters don't.
+            IsProjectParameter = key.Origin == ParamOrigin.ProjectOrFamily && doc.GetElement(p.Id) is ParameterElement,
         };
     }
 }

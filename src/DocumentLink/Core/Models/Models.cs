@@ -65,6 +65,20 @@ public sealed class ParamInfo
     public string Header => string.IsNullOrEmpty(Unit) ? Name : $"{Name} [{Unit}]";
     public ParamOrigin Origin => Key.Origin;
     public ParamScope Scope => Key.Scope;
+    /// <summary>NAM parameters only: true = project parameter, false = family parameter.</summary>
+    public bool IsProjectParameter { get; init; }
+    /// <summary>Number of scanned elements that have this parameter (on the element or its type).</summary>
+    public int Coverage { get; set; }
+    /// <summary>Number of scanned elements.</summary>
+    public int Total { get; set; }
+
+    public string OriginLabel => Origin switch
+    {
+        ParamOrigin.BuiltIn => $"Built-in · {Key.Id}",
+        ParamOrigin.Shared => $"Shared · {Key.Id}",
+        ParamOrigin.ProjectOrFamily => IsProjectParameter ? "Project" : "Family",
+        _ => "DocumentLink",
+    };
 }
 
 public sealed class RowData

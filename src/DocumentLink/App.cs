@@ -33,6 +33,7 @@ public class App : IExternalApplication
         try
         {
             RevitTask.Initialize();
+            UI.ThemeManager.SetTheme(Compat.IsDarkTheme());
             CreateRibbon(application);
 #if !REVIT2023
             application.ThemeChanged += OnThemeChanged;
@@ -74,7 +75,11 @@ public class App : IExternalApplication
     }
 
 #if !REVIT2023
-    private static void OnThemeChanged(object? sender, ThemeChangedEventArgs e) => ApplyIcons();
+    private static void OnThemeChanged(object? sender, ThemeChangedEventArgs e)
+    {
+        ApplyIcons();
+        UI.ThemeManager.SetTheme(Compat.IsDarkTheme());
+    }
 #endif
 
     /// <summary>Light/dark icon pairs (theme switching from Revit 2024; 2023 always light) (icon_light_32.png / icon_dark_32.png …), following the Revit UI theme.</summary>

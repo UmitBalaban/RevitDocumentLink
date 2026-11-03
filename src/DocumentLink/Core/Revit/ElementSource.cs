@@ -15,7 +15,7 @@ public static class ElementSource
         var uidoc = app.ActiveUIDocument;
         var doc = uidoc.Document;
         var counts = new Dictionary<long, int>();
-        foreach (var e in Scoped(uidoc, scope).WhereElementIsNotElementType())
+        foreach (var e in Scoped(uidoc, scope))
         {
             var c = e.Category;
             if (c is null || c.CategoryType != type) continue;
@@ -41,7 +41,7 @@ public static class ElementSource
             SourceTab.Elements => req.ElementIds.Select(id => doc.GetElement(id.ToElementId())).Where(e => e is not null)!,
             SourceTab.Schedules => req.ScheduleIds.SelectMany(id =>
                 new FilteredElementCollector(doc, id.ToElementId()).WhereElementIsNotElementType().ToElements()),
-            _ => Scoped(uidoc, req.Scope).WhereElementIsNotElementType()
+            _ => Scoped(uidoc, req.Scope)
                     .Where(e => e.Category is not null && req.CategoryIds.Contains(e.Category.Id.Id())),
         };
 
@@ -60,16 +60,22 @@ public static class ElementSource
 
     public static string TypeName(Element e) => ParamResolver.GetType(e)?.Name ?? "";
 
-    private static FilteredElementCollector Scoped(UIDocument uidoc, ElementScope scope)
+    /// <summary>Non-type elements in scope. An empty selection yields no elements (not the whole model).</summary>
+    private static IEnumerable<Element> Scoped(UIDocument uidoc, ElementScope scope)
     {
         var doc = uidoc.Document;
-        return scope switch
+        switch (scope)
         {
-            ElementScope.ActiveView => new FilteredElementCollector(doc, doc.ActiveView.Id),
-            ElementScope.Selection when uidoc.Selection.GetElementIds().Count > 0 =>
-                new FilteredElementCollector(doc, uidoc.Selection.GetElementIds()),
-            _ => new FilteredElementCollector(doc),
-        };
+            case ElementScope.ActiveView:
+                return new FilteredElementCollector(doc, doc.ActiveView.Id).WhereElementIsNotElementType();
+            case ElementScope.Selection:
+                var ids = uidoc.Selection.GetElementIds();
+                return ids.Count == 0
+                    ? Enumerable.Empty<Element>()
+                    : new FilteredElementCollector(doc, ids).WhereElementIsNotElementType();
+            default:
+                return new FilteredElementCollector(doc).WhereElementIsNotElementType();
+        }
     }
 
     private sealed class IdComparer : IEqualityComparer<Element>

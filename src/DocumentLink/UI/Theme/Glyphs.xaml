@@ -1,0 +1,10 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Parameter-kind glyphs on a 14×14 grid (07_UI_V2 §2). -->
+    <!-- Instance: filled rounded square -->
+    <Geometry x:Key="GlyphInstance">M4,2 H10 A2,2 0 0 1 12,4 V10 A2,2 0 0 1 10,12 H4 A2,2 0 0 1 2,10 V4 A2,2 0 0 1 4,2 Z</Geometry>
+    <!-- Type: small tree, one type feeding instances (stroked, not filled) -->
+    <Geometry x:Key="GlyphType">M3,2 V12 M3,4 H10 V7 M3,9 H10 V12</Geometry>
+    <!-- Read-only: filled circle -->
+    <EllipseGeometry x:Key="GlyphReadOnly" Center="7,7" RadiusX="5" RadiusY="5"/>
+</ResourceDictionary>

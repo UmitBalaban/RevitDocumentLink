@@ -1,0 +1,29 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Dark colour tokens. Source of truth: docs/mockups/main-window.html ([data-theme="dark"]). Same keys as Colors.Light.xaml. -->
+    <SolidColorBrush x:Key="Bg" Color="#1E232B"/>
+    <SolidColorBrush x:Key="Surface" Color="#262C35"/>
+    <SolidColorBrush x:Key="Surface2" Color="#2C333D"/>
+    <SolidColorBrush x:Key="Border" Color="#3A424E"/>
+    <SolidColorBrush x:Key="Text" Color="#E6EAF0"/>
+    <SolidColorBrush x:Key="TextMuted" Color="#98A2B3"/>
+    <SolidColorBrush x:Key="Accent" Color="#2FB39F"/>
+    <SolidColorBrush x:Key="AccentHover" Color="#3CC7B2"/>
+    <SolidColorBrush x:Key="AccentSoft" Color="#1F3B38"/>
+    <SolidColorBrush x:Key="OnAccent" Color="#FFFFFF"/>
+
+    <!-- Parameter kinds (07_UI_V2 §2) -->
+    <SolidColorBrush x:Key="InstBg" Color="#203A2C"/>
+    <SolidColorBrush x:Key="InstLine" Color="#5CC48A"/>
+    <SolidColorBrush x:Key="TypeBg" Color="#3D3320"/>
+    <SolidColorBrush x:Key="TypeLine" Color="#E0B04A"/>
+    <SolidColorBrush x:Key="RoBg" Color="#3F2627"/>
+    <SolidColorBrush x:Key="RoLine" Color="#E07B78"/>
+    <SolidColorBrush x:Key="MissBg" Color="#30363F"/>
+    <SolidColorBrush x:Key="SelBg" Color="#1F3550"/>
+    <SolidColorBrush x:Key="SelLine" Color="#5AA3EE"/>
+    <SolidColorBrush x:Key="RowDivider" Color="#0AFFFFFF"/>
+
+    <SolidColorBrush x:Key="Warning" Color="#E0A040"/>
+    <SolidColorBrush x:Key="Danger" Color="#F2827B"/>
+</ResourceDictionary>
