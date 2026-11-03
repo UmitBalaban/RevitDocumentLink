@@ -13,6 +13,21 @@ public class App : IExternalApplication
     public const string PanelName = "DocumentLink";
     private static PushButton? _button;
 
+    /// <summary>Add-in version (from &lt;Version&gt; in the csproj), e.g. "0.1.1".</summary>
+    public static string Version { get; } = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "?";
+
+    /// <summary>Revit version this build targets, e.g. "2025".</summary>
+    public const string RevitVersion =
+#if REVIT2023
+        "2023";
+#elif REVIT2024
+        "2024";
+#elif REVIT2025
+        "2025";
+#else
+        "2026";
+#endif
+
     public Result OnStartup(UIControlledApplication application)
     {
         try
@@ -22,7 +37,7 @@ public class App : IExternalApplication
 #if !REVIT2023
             application.ThemeChanged += OnThemeChanged;
 #endif
-            Log.Info("DocumentLink started");
+            Log.Info($"DocumentLink {Version} started (build for Revit {RevitVersion}, running in Revit {application.ControlledApplication.VersionNumber})");
             return Result.Succeeded;
         }
         catch (Exception ex)
@@ -52,6 +67,7 @@ public class App : IExternalApplication
             typeof(OpenMainWindowCommand).FullName)
         {
             ToolTip = "Export model data to Excel, edit it, and update the model from the edited file.",
+            LongDescription = $"DocumentLink {Version} (Revit {RevitVersion})",
         };
         _button = (PushButton)panel.AddItem(data);
         ApplyIcons();

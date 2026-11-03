@@ -36,7 +36,7 @@ public sealed record ParamKey(ParamScope Scope, ParamOrigin Origin, string Id)
 
     public static ParamKey? TryParse(string? text)
     {
-        if (string.IsNullOrWhiteSpace(text) || text.Length < 5 || text[1] != '|') return null;
+        if (text is null || string.IsNullOrWhiteSpace(text) || text.Length < 5 || text[1] != '|') return null;
         var scope = text[0] switch { 'I' => ParamScope.Instance, 'T' => ParamScope.Type, _ => (ParamScope?)null };
         var colon = text.IndexOf(':');
         if (scope is null || colon < 0) return null;

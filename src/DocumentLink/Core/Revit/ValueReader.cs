@@ -62,7 +62,7 @@ public static class ValueReader
             : key.Scope == ParamScope.Type ? CellKind.Type
             : CellKind.Editable;
         if (e.Document.IsLinked) kind = CellKind.Linked;
-        if (kind == CellKind.Editable && e.GroupId != ElementId.InvalidElementId && !p.VariesAcrossGroups)
+        if (kind == CellKind.Editable && e.GroupId != ElementId.InvalidElementId && (p.Definition as InternalDefinition)?.VariesAcrossGroups != true)
             kind = CellKind.ReadOnly;
 
         return (ToExcel(p, e.Document), kind);

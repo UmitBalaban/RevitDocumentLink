@@ -24,6 +24,8 @@ public class OpenMainWindowCommand : IExternalCommand
 
             if (_window is { IsLoaded: true })
             {
+                if (_window.WindowState == System.Windows.WindowState.Minimized)
+                    _window.WindowState = System.Windows.WindowState.Normal;
                 _window.Activate();
                 return Result.Succeeded;
             }

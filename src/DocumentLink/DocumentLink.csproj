@@ -22,10 +22,12 @@
     <Platforms>x64</Platforms>
     <RootNamespace>DocumentLink</RootNamespace>
     <AssemblyName>DocumentLink</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>bin\$(Configuration)\R$(RevitVersion)\</OutputPath>
+    <!-- Other versions' obj\R<ver> folders must not be globbed into this build -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
     <DeployToRevit Condition="'$(DeployToRevit)' == ''">true</DeployToRevit>
     <DefineConstants>$(DefineConstants);REVIT$(RevitVersion)</DefineConstants>
     <DefineConstants Condition="$(RevitVersion) &gt;= 2024">$(DefineConstants);REVIT2024_OR_GREATER</DefineConstants>

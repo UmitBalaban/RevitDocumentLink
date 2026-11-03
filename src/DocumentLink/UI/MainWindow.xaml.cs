@@ -13,6 +13,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"DocumentLink {App.Version} – Excel Sync (Revit {App.RevitVersion})";
         DataContext = _vm;
         Loaded += async (_, _) => await _vm.LoadCategoriesAsync();
     }
