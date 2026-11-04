@@ -22,6 +22,11 @@ public sealed class UiSettings
     /// <summary>"Revit" (follow Revit's theme), "Light" or "Dark".</summary>
     public string Theme { get; set; } = "Revit";
     public string? LastExportFolder { get; set; }
+    /// <summary>Export popup options (01 §5.1, 07 §9).</summary>
+    public bool ExportOpenFile { get; set; } = true;
+    public bool ExportInstructions { get; set; } = true;
+    public bool ExportProtect { get; set; }
+    public bool ExportSingleSheet { get; set; }
     public List<RecentFile> RecentFiles { get; set; } = new();
 }
 

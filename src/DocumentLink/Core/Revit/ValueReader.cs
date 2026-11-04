@@ -7,38 +7,33 @@ namespace DocumentLink.Core.Revit;
 /// <summary>Reads Revit values into Excel-ready values and builds SheetData. API context.</summary>
 public static class ValueReader
 {
-    public static List<SheetData> BuildSheets(Document doc, List<Element> elements, ExportRequest req,
-        IReadOnlyDictionary<string, ParamInfo> infoByKey, Action<int, int>? progress = null,
-        CancellationToken ct = default)
-    {
-        var columns = ParamKey.Fixed.Select(FixedInfo)
+    /// <summary>Fixed columns followed by the selected parameters, in the user's order.</summary>
+    public static List<ParamInfo> Columns(ExportRequest req, IReadOnlyDictionary<string, ParamInfo> infoByKey) =>
+        ParamKey.Fixed.Select(FixedInfo)
             .Concat(req.Parameters.Select(k => infoByKey.TryGetValue(k.ToString(), out var i) ? i : Unknown(k)))
             .ToList();
 
-        var groups = req.SingleSheet
-            ? elements.GroupBy(_ => "Data").ToArray()
-            : elements.GroupBy(e => e.Category?.Name ?? "Other").ToArray();
+    /// <summary>Splits the (already sorted) elements into worksheets: one per category, or one "Data" sheet.</summary>
+    public static List<(string Name, List<long> Ids)> PlanSheets(IEnumerable<Element> elements, bool singleSheet) =>
+        elements.GroupBy(e => singleSheet ? "Data" : e.Category?.Name ?? "Other")
+            .Select(g => (g.Key, g.Select(e => e.Id.Id()).ToList()))
+            .ToList();
 
-        var sheets = new List<SheetData>();
-        int done = 0, total = elements.Count;
-        foreach (var g in groups)
+    /// <summary>Reads one batch of rows. Called repeatedly so the window can show progress and cancel between batches.</summary>
+    public static List<RowData> ReadRows(Document doc, IEnumerable<long> ids, IReadOnlyList<ParamInfo> columns)
+    {
+        var rows = new List<RowData>();
+        foreach (var id in ids)
         {
-            var sheet = new SheetData { Name = g.Key, Columns = columns };
-            foreach (var e in g)
-            {
-                ct.ThrowIfCancellationRequested();
-                var values = new object?[columns.Count];
-                var kinds = new CellKind[columns.Count];
-                for (int c = 0; c < columns.Count; c++)
-                    (values[c], kinds[c]) = Read(e, columns[c].Key);
-                sheet.Rows.Add(new RowData { UniqueId = e.UniqueId, ElementId = e.Id.Id(), Values = values, Kinds = kinds });
-                if (++done % 200 == 0) progress?.Invoke(done, total);
-            }
-            AddLists(doc, sheet);
-            sheets.Add(sheet);
+            var e = doc.GetElement(id.ToElementId());
+            if (e is null) continue; // deleted since the export started
+            var values = new object?[columns.Count];
+            var kinds = new CellKind[columns.Count];
+            for (int c = 0; c < columns.Count; c++)
+                (values[c], kinds[c]) = Read(e, columns[c].Key);
+            rows.Add(new RowData { UniqueId = e.UniqueId, ElementId = e.Id.Id(), Values = values, Kinds = kinds });
         }
-        progress?.Invoke(total, total);
-        return sheets;
+        return rows;
     }
 
     public static (object? value, CellKind kind) Read(Element e, ParamKey key)
@@ -107,12 +102,18 @@ public static class ValueReader
         }
     }
 
-    /// <summary>Dropdown lists for Yes/No, Level, Phase, Type columns.</summary>
-    private static void AddLists(Document doc, SheetData sheet)
+    private const int MaxListValues = 2000;
+
+    /// <summary>Dropdown lists for Yes/No, Level, Workset, Phase, Material and other element references.</summary>
+    public static void AddLists(Document doc, SheetData sheet)
     {
         for (int c = 0; c < sheet.Columns.Count; c++)
         {
             var info = sheet.Columns[c];
+            if (info.Origin == ParamOrigin.Pseudo) continue;
+            // read-only everywhere → nothing to choose
+            if (sheet.Rows.All(r => r.Kinds[c] is CellKind.ReadOnly or CellKind.Missing or CellKind.Linked)) continue;
+
             if (info.DataType.ContainsIgnoreCase("Yes/No"))
                 sheet.Lists[c] = new() { "Yes", "No" };
             else if (Enum.TryParse<BuiltInParameter>(info.Key.Id, out var bip) && RevitNames.IsLevelParam(bip))
@@ -122,8 +123,32 @@ public static class ValueReader
                 sheet.Lists[c] = new FilteredWorksetCollector(doc).OfKind(WorksetKind.UserWorkset).Select(w => w.Name).OrderBy(n => n).ToList();
             else if (info.Key.Id is "PHASE_CREATED" or "PHASE_DEMOLISHED")
                 sheet.Lists[c] = doc.Phases.Cast<Phase>().Select(p => p.Name).ToList();
-            // TODO(M2): Material, enum labels, Family: Type lists, key schedules — build from RevitNames.Candidates on a sample element.
+            else if (info.StorageType == nameof(StorageType.ElementId) && ReferenceList(doc, sheet, c) is { Count: > 0 } refs)
+                sheet.Lists[c] = refs;
+            // TODO(M3): integer enum labels and key-schedule values have no API list of valid values yet.
         }
+    }
+
+    /// <summary>Names of the valid targets of an ElementId parameter, taken from a sample element that has it.</summary>
+    private static List<string>? ReferenceList(Document doc, SheetData sheet, int col)
+    {
+        var key = sheet.Columns[col].Key;
+        foreach (var row in sheet.Rows)
+        {
+            if (row.Kinds[col] is not (CellKind.Editable or CellKind.Type)) continue;
+            var e = doc.GetElement(row.ElementId.ToElementId());
+            var p = e is null ? null : ParamResolver.Find(e, key);
+            if (p is null || p.StorageType != StorageType.ElementId) continue;
+            // with an empty value the target kind is unknown (RevitNames.Candidates would guess Level)
+            if (!RevitNames.IsMaterial(p) && doc.GetElement(p.AsElementId()) is null) continue;
+
+            var names = RevitNames.Candidates(doc, p).Select(x => RevitNames.Of(doc, x.Id, p))
+                .Where(n => n.Length > 0).Distinct().OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (names.Count == 0 || names.Count > MaxListValues) return null;
+            names.Insert(0, RevitNames.IsMaterial(p) ? RevitNames.ByCategory : RevitNames.None);
+            return names;
+        }
+        return null;
     }
 
     private static ParamInfo FixedInfo(ParamKey k) => new()
@@ -132,6 +157,7 @@ public static class ValueReader
         Name = k.Id switch { "ID" => "Element Id", "CAT" => "Category", "FAM" => "Family", _ => "Type" },
         IsReadOnly = k.Id != "TYPE",
         DataType = "Text",
+        StorageType = "Custom Parameter",
     };
 
     private static ParamInfo Unknown(ParamKey k) => new() { Key = k, Name = k.Id, IsReadOnly = true };

@@ -157,9 +157,13 @@
                         <Border BorderBrush="{DynamicResource Border}" Background="{DynamicResource Surface2}" BorderThickness="1" CornerRadius="14"
                                 Padding="10,4" Margin="8,0,8,0" ToolTip="Background progress">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding BusyText}" Style="{StaticResource Muted}" Margin="0,0,8,0"/>
-                                <ProgressBar Width="110" Height="6" IsIndeterminate="{Binding IsBusy}" Value="0"
+                                <TextBlock Text="{Binding BusyText}" Style="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <ProgressBar Width="110" Height="6" IsIndeterminate="{Binding ProgressIndeterminate, Mode=OneWay}"
+                                             Value="{Binding Progress, Mode=OneWay}" Minimum="0" Maximum="100" VerticalAlignment="Center"
                                              Foreground="{DynamicResource Accent}" Background="{DynamicResource Border}" BorderThickness="0"/>
+                                <Button Style="{StaticResource PbIcon}" Content="&#xE711;" FontSize="9" Width="20" Height="20" Padding="0" Margin="6,-2,-6,-2"
+                                        Command="{Binding CancelOperationCommand}" ToolTip="Cancel"
+                                        Visibility="{Binding CanCancel, Converter={StaticResource BoolToVis}}"/>
                             </StackPanel>
                         </Border>
                         <Button x:Name="ThemeButton" Style="{StaticResource PbIcon}" Content="&#xE708;" Click="Theme_Click"
@@ -174,6 +178,88 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
+
+            <!-- Export options popup (07 §9), anchored to Export ▾ -->
+            <Popup x:Name="ExportPopup" DockPanel.Dock="Top" PlacementTarget="{Binding ElementName=ExportArrow}" Placement="Top"
+                   StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-356" VerticalOffset="-6"
+                   IsOpen="{Binding IsExportPopupOpen, Mode=TwoWay}">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6"
+                        Padding="16,14" Width="390" TextElement.Foreground="{DynamicResource Text}" TextElement.FontSize="12">
+                    <StackPanel>
+                        <TextBlock Text="Export options" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"/>
+                        <CheckBox Content="Open file after export" IsChecked="{Binding ExportOpenFile}" Margin="0,3"/>
+                        <CheckBox Content="Include Instructions sheet" IsChecked="{Binding ExportInstructions}" Margin="0,3"/>
+                        <CheckBox IsChecked="{Binding ExportProtect}" Margin="0,3">
+                            <StackPanel>
+                                <TextBlock Text="Protect read-only cells"/>
+                                <TextBlock Text="Locks red and grey cells (no password)." Style="{StaticResource Muted}" FontSize="11"/>
+                            </StackPanel>
+                        </CheckBox>
+                        <DockPanel Margin="22,6,0,4">
+                            <TextBlock Text="Layout" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <ComboBox Width="210" HorizontalAlignment="Left" SelectedIndex="{Binding ExportLayoutIndex}">
+                                <ComboBoxItem Content="One sheet per category"/>
+                                <ComboBoxItem Content="Single sheet (all categories)"/>
+                            </ComboBox>
+                        </DockPanel>
+                        <CheckBox IsEnabled="False" Margin="0,6,0,3" ToolTipService.ShowOnDisabled="True"
+                                  ToolTip="Schedules tab – coming in M6">
+                            <StackPanel>
+                                <TextBlock Text="Keep schedule formatting"/>
+                                <TextBlock Text="Schedules tab only · file cannot be imported back" Style="{StaticResource Muted}" FontSize="11"/>
+                            </StackPanel>
+                        </CheckBox>
+
+                        <DockPanel Margin="0,12,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PbButton}" Content="Browse…" Margin="6,0,0,0"
+                                    Command="{Binding BrowseExportPathCommand}"/>
+                            <TextBox Text="{Binding ExportPath, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ExportPath}"
+                                     Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Border}"
+                                     CaretBrush="{DynamicResource Text}" Padding="6,5" VerticalContentAlignment="Center"/>
+                        </DockPanel>
+
+                        <Grid Margin="0,10,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="8"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Border BorderBrush="{DynamicResource Accent}" BorderThickness="1.5" CornerRadius="6" Padding="10,8"
+                                    Background="{DynamicResource AccentSoft}" ToolTip="Default destination – the Export button exports here">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="★" Foreground="{DynamicResource Star}" VerticalAlignment="Top"/>
+                                    <Border Width="26" Height="26" CornerRadius="4" Background="#1D6F42" Margin="0,0,10,0">
+                                        <TextBlock Text="X" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Excel" FontWeight="SemiBold"/>
+                                        <TextBlock Text="default destination" Style="{StaticResource Muted}" FontSize="11"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Column="2" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6" Padding="10,8"
+                                    Opacity="0.5" ToolTip="Google Sheets – coming in v2">
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="☆" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Top"/>
+                                    <Border Width="26" Height="26" CornerRadius="4" Background="{DynamicResource TextMuted}" Margin="0,0,10,0">
+                                        <TextBlock Text="G" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Google Sheets" FontWeight="SemiBold"/>
+                                        <TextBlock Text="v2" Style="{StaticResource Muted}" FontSize="11"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                            <Button Style="{StaticResource PbButton}" Content="Cancel" Click="ExportPopupCancel_Click"/>
+                            <Button Style="{StaticResource PbPrimary}" Command="{Binding ConfirmExportCommand}" Margin="8,0,0,0" IsDefault="True">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE898;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Export"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Popup>
 
             <!-- Help popup -->
             <Popup x:Name="HelpPopup" DockPanel.Dock="Top" PlacementTarget="{Binding ElementName=HelpButton}" Placement="Bottom"
@@ -281,7 +367,8 @@
                                     <TextBlock Text="Export"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource SplitArrowPrimary}" IsEnabled="False" ToolTip="Export options – coming in M2"/>
+                            <Button x:Name="ExportArrow" Style="{StaticResource SplitArrowPrimary}" Click="ExportArrow_Click"
+                                    ToolTip="Export options: layout, Instructions sheet, protection, file"/>
                         </StackPanel>
                         <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
                             <Run Text="{Binding CheckedCategoryCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" categories · "/>

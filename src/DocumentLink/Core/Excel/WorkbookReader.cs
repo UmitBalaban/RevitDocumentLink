@@ -50,7 +50,8 @@ public static class WorkbookReader
             {
                 var key = ParamKey.TryParse(k);
                 if (key is null) { result.Problems.Add($"Sheet '{ws.Name}': invalid key '{k}'."); columns.Clear(); break; }
-                var header = ws.Cell(HeaderRow, FirstParamCol + columns.Count).GetString();
+                // header line 1 = "Name [unit]"; lines 2–4 describe the column (04 §2)
+                var header = ws.Cell(HeaderRow, FirstParamCol + columns.Count).GetString().Split('\n')[0].TrimEnd('\r');
                 columns.Add(new ParamInfo { Key = key, Name = StripUnit(header) });
             }
             if (columns.Count == 0) continue;

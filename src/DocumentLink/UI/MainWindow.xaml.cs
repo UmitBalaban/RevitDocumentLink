@@ -29,9 +29,14 @@ public partial class MainWindow : Window
     private ListBox? _dragSource;
     private ParamRow? _pendingSingleSelect;
 
+    /// <summary>The open window, as owner for dialogs (Application.Current is null inside Revit).</summary>
+    public static MainWindow? Current { get; private set; }
+
     public MainWindow()
     {
         InitializeComponent();
+        Current = this;
+        Closed += (_, _) => { if (Current == this) Current = null; };
         Title = $"DocumentLink {App.Version} – Excel Sync (Revit {App.RevitVersion})";
         VersionText.Text = $"Excel Sync · {App.Version} · Revit {App.RevitVersion}";
         DataContext = _vm;
@@ -212,6 +217,14 @@ public partial class MainWindow : Window
         }
         OpenBelow(menu, ImportArrow);
     }
+
+    private async void ExportArrow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.IsExportPopupOpen) { _vm.IsExportPopupOpen = false; return; }
+        await _vm.OpenExportPopupAsync();
+    }
+
+    private void ExportPopupCancel_Click(object sender, RoutedEventArgs e) => _vm.IsExportPopupOpen = false;
 
     private static string When(DateTime t) =>
         t.Date == DateTime.Today ? $"today {t:HH:mm}"

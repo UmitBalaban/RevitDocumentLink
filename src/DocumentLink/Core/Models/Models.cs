@@ -58,6 +58,10 @@ public sealed class ParamInfo
     public required ParamKey Key { get; init; }
     public required string Name { get; init; }
     public string DataType { get; init; } = "";
+    /// <summary>Revit storage: String, Double, Integer, ElementId — or "Custom Parameter" for the fixed columns.</summary>
+    public string StorageType { get; init; } = "";
+    /// <summary>Decimal places of the project's display accuracy (numbers only); null = general format.</summary>
+    public int? Decimals { get; init; }
     public string Group { get; init; } = "";
     public bool IsReadOnly { get; init; }
     /// <summary>Display unit symbol, e.g. "mm"; empty for unitless.</summary>

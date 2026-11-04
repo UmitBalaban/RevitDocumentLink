@@ -155,6 +155,18 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _singleSheet;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _busyText = "Ready";
+    /// <summary>0–100 while a long operation reports progress; -1 = indeterminate.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ProgressIndeterminate))]
+    private double _progress = -1;
+    public bool ProgressIndeterminate => IsBusy && Progress < 0;
+    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(ProgressIndeterminate));
+    [ObservableProperty] private bool _canCancel;
+    [ObservableProperty] private bool _isExportPopupOpen;
+    [ObservableProperty] private string _exportPath = "";
+    [ObservableProperty] private bool _exportOpenFile = SettingsStore.Current.ExportOpenFile;
+    [ObservableProperty] private bool _exportInstructions = SettingsStore.Current.ExportInstructions;
+    [ObservableProperty] private bool _exportProtect = SettingsStore.Current.ExportProtect;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _emptyText = "";
     [ObservableProperty] private ParamRow? _highlighted;
@@ -185,6 +197,7 @@ public partial class MainViewModel : ObservableObject
         Selected.CollectionChanged += OnSelectedChanged;
 
         foreach (var p in ProfileStore.LoadAll()) Profiles.Add(p);
+        _singleSheet = SettingsStore.Current.ExportSingleSheet;
 
         var start = SettingsStore.Current.DefaultTab;
         if (start < 0 || start > PreviewTabIndex) start = 0;
@@ -613,41 +626,237 @@ public partial class MainViewModel : ObservableObject
 
     // ---------- Export / import ----------
 
+    /// <summary>Export popup "Layout": 0 = one sheet per category, 1 = single sheet.</summary>
+    public int ExportLayoutIndex
+    {
+        get => SingleSheet ? 1 : 0;
+        set => SingleSheet = value == 1;
+    }
+
+    partial void OnSingleSheetChanged(bool value) => OnPropertyChanged(nameof(ExportLayoutIndex));
+
+    private const int ReadBatch = 1000;
+    private CancellationTokenSource? _cts;
+
+    /// <summary>Main Export button / Ctrl+E: asks for the file, then exports with the popup's options.</summary>
     [RelayCommand]
     private async Task ExportAsync()
     {
-        var req = BuildRequest();
-        if (req.CategoryIds.Count == 0) { MessageBox.Show("Please select at least one category.", "DocumentLink"); return; }
-
-        var dlg = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "DocumentLink export.xlsx", OverwritePrompt = false };
-        var folder = SettingsStore.Current.LastExportFolder;
-        if (folder is not null && Directory.Exists(folder)) dlg.InitialDirectory = folder;
-        if (dlg.ShowDialog() != true) return;
-
-        await Busy("Exporting…", async () =>
-        {
-            var info = _infoByKey;
-            var (sheets, opts) = await RevitTask.RunAsync(app =>
-            {
-                var doc = app.ActiveUIDocument.Document;
-                var els = ElementSource.Collect(app, req);
-                var s = ValueReader.BuildSheets(doc, els, req, info);
-                var o = new WorkbookOptions
-                {
-                    DocumentTitle = doc.Title,
-                    DocumentGuid = doc.ProjectInformation?.UniqueId ?? "",
-                    RevitVersion = app.Application.VersionNumber,
-                };
-                return (s, o);
-            });
-            await Task.Run(() => WorkbookWriter.Write(dlg.FileName, sheets, opts));
-            SettingsStore.Current.LastExportFolder = Path.GetDirectoryName(dlg.FileName);
-            SettingsStore.AddRecent(dlg.FileName);
-            Status = $"Exported {sheets.Sum(s => s.Rows.Count)} elements to {Path.GetFileName(dlg.FileName)}";
-            if (MessageBox.Show("Export finished. Open the file?", "DocumentLink", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
-        });
+        if (!CheckExportable()) return;
+        var path = await AskExportPathAsync(ExportPath);
+        if (path is null) return;
+        ExportPath = path;
+        await RunExportAsync(path);
     }
+
+    /// <summary>Export ▾: opens the options popup with a suggested file name.</summary>
+    public async Task OpenExportPopupAsync()
+    {
+        if (string.IsNullOrWhiteSpace(ExportPath) || !Directory.Exists(Path.GetDirectoryName(ExportPath)))
+            ExportPath = await SuggestExportPathAsync();
+        IsExportPopupOpen = true;
+    }
+
+    [RelayCommand]
+    private async Task BrowseExportPathAsync()
+    {
+        IsExportPopupOpen = false; // the file dialog would open behind the popup
+        var path = await AskExportPathAsync(ExportPath);
+        if (path is not null) ExportPath = path;
+        IsExportPopupOpen = true;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmExportAsync()
+    {
+        var path = ExportPath.Trim();
+        if (!path.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)) path += ".xlsx";
+        var dir = Path.GetDirectoryName(path);
+        if (!Path.IsPathRooted(path) || string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+        {
+            MessageBox.Show("Please choose an existing folder for the workbook (Browse…).", "DocumentLink");
+            return;
+        }
+        if (!CheckExportable()) return;
+        ExportPath = path;
+        IsExportPopupOpen = false;
+        await RunExportAsync(path);
+    }
+
+    [RelayCommand]
+    private void CancelOperation() => _cts?.Cancel();
+
+    private bool CheckExportable()
+    {
+        if (Tab is not (SourceTab.Model or SourceTab.Annotation))
+        {
+            MessageBox.Show("Export from this tab comes in a later milestone.", "DocumentLink");
+            return false;
+        }
+        if (!Categories.Any(c => c.IsChecked))
+        {
+            MessageBox.Show("Please select at least one category.", "DocumentLink");
+            return false;
+        }
+        return true;
+    }
+
+    private async Task<string?> AskExportPathAsync(string current)
+    {
+        var suggestion = string.IsNullOrWhiteSpace(current) ? await SuggestExportPathAsync() : current;
+        var dlg = new SaveFileDialog
+        {
+            Filter = "Excel workbook (*.xlsx)|*.xlsx",
+            FileName = Path.GetFileName(suggestion),
+            OverwritePrompt = false, // an existing workbook gets new sheets; clashes are asked about later
+        };
+        var dir = Path.GetDirectoryName(suggestion);
+        if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir)) dlg.InitialDirectory = dir;
+        return dlg.ShowDialog() == true ? dlg.FileName : null;
+    }
+
+    /// <summary>"&lt;model&gt;_&lt;Category&gt;.xlsx" in the last export folder (or Documents).</summary>
+    private async Task<string> SuggestExportPathAsync()
+    {
+        var folder = SettingsStore.Current.LastExportFolder;
+        if (folder is null || !Directory.Exists(folder))
+            folder = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+        string title;
+        try { title = await RevitTask.RunAsync(app => app.ActiveUIDocument?.Document.Title ?? "Revit"); }
+        catch { title = "Revit"; }
+
+        var cats = Categories.Where(c => c.IsChecked).ToList();
+        var what = cats.Count == 1 ? cats[0].Item.Name.Replace(" ", "") : Tab.ToString();
+        var name = $"{title}_{what}";
+        foreach (var ch in Path.GetInvalidFileNameChars()) name = name.Replace(ch, '_');
+        return Path.Combine(folder, name + ".xlsx");
+    }
+
+    private static bool IsFileLocked(string path)
+    {
+        if (!File.Exists(path)) return false;
+        try
+        {
+            using var _ = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            return false;
+        }
+        catch (IOException) { return true; }
+    }
+
+    private async Task RunExportAsync(string path)
+    {
+        SaveExportOptions();
+        if (IsFileLocked(path))
+        {
+            MessageBox.Show($"{Path.GetFileName(path)} is open in another program (Excel?). Close it and export again.", "DocumentLink");
+            return;
+        }
+
+        var req = BuildRequest();
+        var columns = ValueReader.Columns(req, _infoByKey);
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+        CanCancel = true;
+        try
+        {
+            await Busy("Collecting elements…", async () =>
+            {
+                var (plan, opts) = await RevitTask.RunAsync(app =>
+                {
+                    var doc = app.ActiveUIDocument.Document;
+                    var p = ValueReader.PlanSheets(ElementSource.Collect(app, req), req.SingleSheet);
+                    var o = new WorkbookOptions
+                    {
+                        DocumentTitle = doc.Title,
+                        DocumentGuid = doc.ProjectInformation?.UniqueId ?? "",
+                        RevitVersion = app.Application.VersionNumber,
+                        IncludeInstructions = ExportInstructions,
+                        ProtectReadOnly = ExportProtect,
+                    };
+                    return (p, o);
+                });
+                if (plan.Count == 0) { MessageBox.Show("No elements to export in this scope.", "DocumentLink"); return; }
+
+                var replace = true;
+                var clashes = await Task.Run(() => WorkbookWriter.Conflicts(path, plan.Select(p => p.Name)));
+                if (clashes.Count > 0)
+                {
+                    var list = string.Join(", ", clashes.Take(8)) + (clashes.Count > 8 ? $" and {clashes.Count - 8} more" : "");
+                    var choice = ChoiceDialog.Ask(DialogOwner, "The workbook already has these sheets",
+                        $"{Path.GetFileName(path)} already contains: {list}.\n\n" +
+                        "Replace them with the new export, or keep both (the new sheets get a \" (2)\" suffix)?",
+                        "Replace sheets", "Keep both", "Cancel");
+                    if (choice is < 0 or 2) { Status = "Export cancelled."; return; }
+                    replace = choice == 0;
+                }
+                opts = new WorkbookOptions
+                {
+                    DocumentTitle = opts.DocumentTitle, DocumentGuid = opts.DocumentGuid, RevitVersion = opts.RevitVersion,
+                    IncludeInstructions = opts.IncludeInstructions, ProtectReadOnly = opts.ProtectReadOnly,
+                    ReplaceExistingSheets = replace,
+                };
+
+                // Read in batches: Revit runs one batch per idle cycle, the window repaints and Cancel works in between.
+                var total = plan.Sum(p => p.Ids.Count);
+                var done = 0;
+                var sheets = new List<SheetData>();
+                for (int i = 0; i < plan.Count; i++)
+                {
+                    var (name, ids) = plan[i];
+                    var sheet = new SheetData { Name = name, Columns = columns };
+                    for (int start = 0; start < ids.Count; start += ReadBatch)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        BusyText = $"Reading values [{i + 1}/{plan.Count} sheets] · {done:N0} / {total:N0} elements";
+                        Progress = 90.0 * done / total;
+                        var batch = ids.GetRange(start, Math.Min(ReadBatch, ids.Count - start));
+                        sheet.Rows.AddRange(await RevitTask.RunAsync(app => ValueReader.ReadRows(app.ActiveUIDocument.Document, batch, columns)));
+                        done += batch.Count;
+                    }
+                    ct.ThrowIfCancellationRequested();
+                    BusyText = $"Building dropdown lists [{i + 1}/{plan.Count} sheets]";
+                    await RevitTask.RunAsync(app => ValueReader.AddLists(app.ActiveUIDocument.Document, sheet));
+                    sheets.Add(sheet);
+                }
+
+                var progress = new Progress<(int Index, int Count)>(p =>
+                {
+                    BusyText = p.Index < p.Count ? $"Writing sheet [{p.Index + 1}/{p.Count}]" : "Saving workbook…";
+                    Progress = 90 + 10.0 * p.Index / Math.Max(1, p.Count);
+                });
+                IProgress<(int, int)> report = progress;
+                await Task.Run(() => WorkbookWriter.Write(path, sheets, opts, (i, n) => report.Report((i, n)), ct));
+                CanCancel = false;
+
+                SettingsStore.Current.LastExportFolder = Path.GetDirectoryName(path);
+                SettingsStore.AddRecent(path);
+                Status = $"Exported {sheets.Sum(s => s.Rows.Count):N0} elements to {Path.GetFileName(path)}";
+                Log.Info($"Export: {sheets.Count} sheets, {sheets.Sum(s => s.Rows.Count)} rows, {columns.Count} columns → {path}");
+                if (ExportOpenFile)
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            });
+        }
+        finally
+        {
+            CanCancel = false;
+            Progress = -1;
+            _cts.Dispose();
+            _cts = null;
+        }
+    }
+
+    private void SaveExportOptions()
+    {
+        var s = SettingsStore.Current;
+        s.ExportOpenFile = ExportOpenFile;
+        s.ExportInstructions = ExportInstructions;
+        s.ExportProtect = ExportProtect;
+        s.ExportSingleSheet = SingleSheet;
+        SettingsStore.Save();
+    }
+
+    private static Window? DialogOwner => MainWindow.Current;
 
     [RelayCommand]
     private async Task ImportAsync()
@@ -680,7 +889,7 @@ public partial class MainViewModel : ObservableObject
             if (changes.Count == 0) { MessageBox.Show("No changes found – the model is up to date.", "DocumentLink"); return; }
 
             var vm = new ChangesViewModel(changes);
-            var win = new ChangesWindow { DataContext = vm, Owner = Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault() };
+            var win = new ChangesWindow { DataContext = vm, Owner = DialogOwner };
             if (win.ShowDialog() != true) return;
 
             var result = await RevitTask.RunAsync(app => ChangeApplier.Apply(app.ActiveUIDocument.Document, changes, _culture));

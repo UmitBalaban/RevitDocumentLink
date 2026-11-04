@@ -6,10 +6,21 @@ namespace DocumentLink.Core.Revit;
 /// <summary>Maps between Revit Parameter objects and ParamKey. Must run in API context.</summary>
 public static class ParamResolver
 {
+    // Built-ins that Revit shows under the same name on other element kinds (views/sheets carry their own "Family").
+    // They fold into one canonical key so the picker lists a single row; Find falls back to the alias.
+    private static readonly Dictionary<BuiltInParameter, BuiltInParameter> Aliases = new()
+    {
+        [BuiltInParameter.VIEW_FAMILY] = BuiltInParameter.ELEM_FAMILY_PARAM,
+        [BuiltInParameter.VIEW_FAMILY_SCHEDULES] = BuiltInParameter.ELEM_FAMILY_PARAM,
+    };
+
     public static ParamKey KeyOf(Parameter p, ParamScope scope)
     {
         if (p.Definition is InternalDefinition idef && idef.BuiltInParameter != BuiltInParameter.INVALID)
-            return new ParamKey(scope, ParamOrigin.BuiltIn, idef.BuiltInParameter.ToString());
+        {
+            var bip = Aliases.TryGetValue(idef.BuiltInParameter, out var canon) ? canon : idef.BuiltInParameter;
+            return new ParamKey(scope, ParamOrigin.BuiltIn, bip.ToString());
+        }
         if (p.IsShared)
             return new ParamKey(scope, ParamOrigin.Shared, p.GUID.ToString());
         return new ParamKey(scope, ParamOrigin.ProjectOrFamily, p.Definition.Name);
@@ -22,7 +33,9 @@ public static class ParamResolver
         if (host is null) return null;
         return key.Origin switch
         {
-            ParamOrigin.BuiltIn when Enum.TryParse<BuiltInParameter>(key.Id, out var bip) => host.get_Parameter(bip),
+            ParamOrigin.BuiltIn when Enum.TryParse<BuiltInParameter>(key.Id, out var bip) =>
+                host.get_Parameter(bip) ?? Aliases.Where(a => a.Value == bip)
+                    .Select(a => host.get_Parameter(a.Key)).FirstOrDefault(x => x is not null),
             ParamOrigin.Shared when Guid.TryParse(key.Id, out var g) => host.get_Parameter(g),
             ParamOrigin.ProjectOrFamily => host.LookupParameter(key.Id),
             _ => null,
@@ -39,6 +52,7 @@ public static class ParamResolver
     {
         var dataType = p.Definition.GetDataType();
         string unit = "";
+        int? decimals = null;
         if (dataType is not null && !dataType.Empty() && UnitUtils.IsMeasurableSpec(dataType))
         {
             try
@@ -48,6 +62,8 @@ public static class ParamResolver
                 unit = symbol is not null && !symbol.Empty()
                     ? LabelUtils.GetLabelForSymbol(symbol)
                     : LabelUtils.GetLabelForUnit(fo.GetUnitTypeId());
+                var acc = fo.Accuracy;
+                if (acc > 0) decimals = Math.Max(0, Math.Min(8, (int)Math.Ceiling(-Math.Log10(acc) - 1e-9)));
             }
             catch { /* some specs have no format options */ }
         }
@@ -69,6 +85,8 @@ public static class ParamResolver
             Key = key,
             Name = p.Definition.Name,
             DataType = typeLabel,
+            StorageType = p.StorageType.ToString(),
+            Decimals = decimals,
             Group = group,
             IsReadOnly = p.IsReadOnly,
             Unit = unit,

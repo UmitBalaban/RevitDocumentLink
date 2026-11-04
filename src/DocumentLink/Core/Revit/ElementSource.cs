@@ -10,26 +10,47 @@ public sealed record CategoryItem(long Id, string Name, string BuiltInName, Cate
 /// <summary>Collects elements for each source tab. Must run in API context.</summary>
 public static class ElementSource
 {
+    // Groups are CategoryType.Internal and not top-level in Settings.Categories, but users expect them on the Model tab.
+    private static readonly HashSet<BuiltInCategory> ModelTabExtras = new()
+    {
+        BuiltInCategory.OST_IOSModelGroups,
+        BuiltInCategory.OST_IOSDetailGroups,
+    };
+
+    /// <summary>
+    /// Categories with elements in scope. Model tab = Model + AnalyticalModel categories plus groups;
+    /// imported CAD categories (no BuiltInCategory, e.g. "Details.dwg") are left out.
+    /// </summary>
     public static List<CategoryItem> ListCategories(UIApplication app, CategoryType type, ElementScope scope)
     {
         var uidoc = app.ActiveUIDocument;
         var doc = uidoc.Document;
-        var counts = new Dictionary<long, int>();
+        var topLevel = new HashSet<long>();
+        foreach (Category c in doc.Settings.Categories) topLevel.Add(c.Id.Id());
+
+        var found = new Dictionary<long, (Category Cat, int Count)>();
         foreach (var e in Scoped(uidoc, scope))
         {
             var c = e.Category;
-            if (c is null || c.CategoryType != type) continue;
-            counts[c.Id.Id()] = counts.TryGetValue(c.Id.Id(), out var n) ? n + 1 : 1;
+            if (c is null || !OnTab(c, type, topLevel)) continue;
+            var id = c.Id.Id();
+            found[id] = found.TryGetValue(id, out var f) ? (f.Cat, f.Count + 1) : (c, 1);
         }
 
-        var result = new List<CategoryItem>();
-        foreach (Category c in doc.Settings.Categories)
-        {
-            if (c.CategoryType != type || !counts.TryGetValue(c.Id.Id(), out var n)) continue;
-            var bic = c.BuiltInCategory;
-            result.Add(new CategoryItem(c.Id.Id(), c.Name, bic.ToString(), type, n));
-        }
-        return result.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return found.Values
+            .Select(f => new CategoryItem(f.Cat.Id.Id(), f.Cat.Name, f.Cat.BuiltInCategory.ToString(), type, f.Count))
+            .OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private static bool OnTab(Category c, CategoryType type, HashSet<long> topLevel)
+    {
+        var bic = c.BuiltInCategory;
+        if (bic == BuiltInCategory.INVALID) return false;
+        if (type == CategoryType.Model && ModelTabExtras.Contains(bic)) return true;
+        if (!topLevel.Contains(c.Id.Id())) return false;
+        return type == CategoryType.Model
+            ? c.CategoryType is CategoryType.Model or CategoryType.AnalyticalModel
+            : c.CategoryType == type;
     }
 
     public static List<Element> Collect(UIApplication app, ExportRequest req)

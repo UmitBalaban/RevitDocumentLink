@@ -4,7 +4,7 @@
 
 Owner: Ümit Balaban. Targets: Revit 2023–2026 (net48 for 2023/2024, net8.0-windows for 2025/2026), English UI. In-house distribution for now.
 
-## Modules (all inside the DocumentLink add-in — decision 14)
+## Modules (all inside the DocumentLink add-in — decision 17)
 
 | # | Module | Covers the job of | Spec |
 |---|---|---|---|
@@ -52,7 +52,7 @@ Rules for the layout:
 - One `.addin` file, one `IExternalApplication` (`Suite.App`). Each module registers its ribbon buttons and commands through a small `IModule` interface.
 - Every module window is modeless and talks to Revit only through `RevitTask.RunAsync`.
 
-## Ribbon (decision 15)
+## Ribbon (decision 18)
 Own ribbon tab **DocumentLink**, one panel per module. Buttons:
 - Excel: *Excel Sync*
 - Sheets: *Sheets*

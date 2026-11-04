@@ -9,6 +9,7 @@ public sealed class WorkbookOptions
 {
     public bool IncludeInstructions { get; init; } = true;
     public bool ProtectReadOnly { get; init; } = false;
+    /// <summary>true = a sheet with the same name is replaced; false = the new sheet gets a " (2)" suffix.</summary>
     public bool ReplaceExistingSheets { get; init; } = true;
     public string DocumentTitle { get; init; } = "";
     public string DocumentGuid { get; init; } = "";
@@ -18,12 +19,60 @@ public sealed class WorkbookOptions
 /// <summary>Writes SheetData to .xlsx following docs/04_EXCEL_FORMAT.md. No Revit dependency.</summary>
 public static class WorkbookWriter
 {
-    public static void Write(string path, IReadOnlyList<SheetData> sheets, WorkbookOptions options)
+    private const string SheetKeyPrefix = "sheet:";
+
+    /// <summary>Data sheets of an existing DocumentLink-or-other workbook that the export would collide with.</summary>
+    public static List<string> Conflicts(string path, IEnumerable<string> sheetNames)
+    {
+        if (!File.Exists(path)) return new();
+        using var wb = new XLWorkbook(path);
+        var existing = new HashSet<string>(wb.Worksheets.Select(w => w.Name), StringComparer.OrdinalIgnoreCase);
+        var used = new HashSet<string>();
+        return sheetNames.Select(n => SafeSheetName(n, used)).Where(existing.Contains).ToList();
+    }
+
+    /// <param name="progress">Called with (sheet index, sheet count) before each sheet.</param>
+    public static void Write(string path, IReadOnlyList<SheetData> sheets, WorkbookOptions options,
+        Action<int, int>? progress = null, CancellationToken ct = default)
     {
         using var wb = File.Exists(path) ? new XLWorkbook(path) : new XLWorkbook();
-        var used = new HashSet<string>(wb.Worksheets.Select(w => w.Name));
 
+        // Mapping hashes of sheets from earlier exports into the same file must survive, or those sheets can't be imported.
         var meta = GetOrAdd(wb, MetaSheet);
+        var sheetHashes = new Dictionary<string, string>();
+        foreach (var row in meta.RowsUsed())
+        {
+            var k = row.Cell(1).GetString();
+            if (k.StartsWith(SheetKeyPrefix, StringComparison.Ordinal)) sheetHashes[k] = row.Cell(2).GetString();
+        }
+
+        var lists = GetOrAdd(wb, ListsSheet);
+        var listWriter = new ListWriter(lists);
+
+        if (options.IncludeInstructions) WriteInstructions(wb, options);
+
+        var used = new HashSet<string>(wb.Worksheets.Select(w => w.Name), StringComparer.OrdinalIgnoreCase);
+        for (int i = 0; i < sheets.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+            progress?.Invoke(i, sheets.Count);
+            var sheet = sheets[i];
+
+            var wanted = SafeSheetName(sheet.Name, new HashSet<string>());
+            if (options.ReplaceExistingSheets && wb.Worksheets.TryGetWorksheet(wanted, out var old))
+            {
+                used.Remove(old.Name);
+                old.Delete();
+            }
+            var name = SafeSheetName(sheet.Name, used);
+            var ws = wb.Worksheets.Add(name);
+            WriteSheet(ws, sheet, listWriter, options.ProtectReadOnly);
+            sheetHashes[$"{SheetKeyPrefix}{name}:keys"] = KeysHash(sheet.Columns.Select(c => c.Key.ToString()));
+        }
+        ct.ThrowIfCancellationRequested();
+
+        // forget hashes of sheets that no longer exist
+        var names = new HashSet<string>(wb.Worksheets.Select(w => w.Name));
         meta.Clear();
         var metaRow = 1;
         void M(string k, string v) { meta.Cell(metaRow, 1).Value = k; meta.Cell(metaRow, 2).Value = v; metaRow++; }
@@ -33,53 +82,75 @@ public static class WorkbookWriter
         M("documentGuid", options.DocumentGuid);
         M("exportedAtUtc", DateTime.UtcNow.ToString("o"));
         M("culture", CultureInfo.InvariantCulture.Name);
-
-        var lists = GetOrAdd(wb, ListsSheet);
-        lists.Clear();
-        var listCol = 1;
-
-        if (options.IncludeInstructions) WriteInstructions(wb, options);
-
-        foreach (var sheet in sheets)
-        {
-            if (options.ReplaceExistingSheets && wb.Worksheets.TryGetWorksheet(sheet.Name, out var old))
-            {
-                old.Delete();
-                used.Remove(sheet.Name);
-            }
-            var name = SafeSheetName(sheet.Name, used);
-            var ws = wb.Worksheets.Add(name);
-            WriteSheet(ws, sheet, lists, ref listCol, options.ProtectReadOnly);
-            M($"sheet:{name}:keys", KeysHash(sheet.Columns.Select(c => c.Key.ToString())));
-        }
+        foreach (var kv in sheetHashes)
+            if (names.Contains(SheetOfKey(kv.Key))) M(kv.Key, kv.Value);
 
         meta.Visibility = XLWorksheetVisibility.VeryHidden;
         lists.Visibility = XLWorksheetVisibility.VeryHidden;
+        progress?.Invoke(sheets.Count, sheets.Count);
         wb.SaveAs(path);
     }
 
-    private static void WriteSheet(IXLWorksheet ws, SheetData sheet, IXLWorksheet lists, ref int listCol, bool protect)
+    private static string SheetOfKey(string metaKey)
+    {
+        var s = metaKey.Substring(SheetKeyPrefix.Length);
+        var i = s.LastIndexOf(':');
+        return i < 0 ? s : s.Substring(0, i);
+    }
+
+    /// <summary>Appends value lists after the ones already in _lists; identical lists are written once.</summary>
+    private sealed class ListWriter
+    {
+        private readonly IXLWorksheet _ws;
+        private readonly Dictionary<string, IXLRange> _written = new();
+        private int _nextCol;
+
+        public ListWriter(IXLWorksheet ws)
+        {
+            _ws = ws;
+            _nextCol = (ws.LastColumnUsed()?.ColumnNumber() ?? 0) + 1;
+        }
+
+        public IXLRange Get(List<string> values)
+        {
+            var id = string.Join("\u001F", values);
+            if (_written.TryGetValue(id, out var r)) return r;
+            for (int i = 0; i < values.Count; i++)
+            {
+                var cell = _ws.Cell(i + 1, _nextCol);
+                cell.Value = values[i];
+                cell.Style.NumberFormat.Format = "@";
+            }
+            r = _ws.Range(1, _nextCol, Math.Max(1, values.Count), _nextCol);
+            _nextCol++;
+            return _written[id] = r;
+        }
+    }
+
+    private static void WriteSheet(IXLWorksheet ws, SheetData sheet, ListWriter lists, bool protect)
     {
         int nCols = sheet.Columns.Count;
         int lastCol = FirstParamCol + nCols - 1;
 
         ws.Cell(KeyRow, UidCol).Value = Marker;
         ws.Cell(HeaderRow, UidCol).Value = "UniqueId";
+        var titles = HeaderTitles(sheet.Columns);
         for (int c = 0; c < nCols; c++)
         {
             var info = sheet.Columns[c];
             ws.Cell(KeyRow, FirstParamCol + c).Value = info.Key.ToString();
             var h = ws.Cell(HeaderRow, FirstParamCol + c);
-            h.Value = info.Header;
-            var note = $"{KindLabel(info)}\n{info.DataType}\n{info.Group}";
-            if (info.Scope == ParamScope.Type) note += "\nAll instances of a type must have the same value.";
-            h.CreateComment().AddText(note);
+            h.Value = HeaderText(info, titles[c]);
+            h.CreateComment().AddText(HeaderNote(info));
         }
 
         var header = ws.Range(HeaderRow, UidCol, HeaderRow, lastCol);
         header.Style.Font.Bold = true;
         header.Style.Font.FontColor = XLColor.White;
         header.Style.Fill.BackgroundColor = Header;
+        header.Style.Alignment.WrapText = true;
+        header.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+        ws.Row(HeaderRow).Height = 4 * 15;
 
         int r = FirstDataRow;
         foreach (var row in sheet.Rows)
@@ -95,28 +166,40 @@ public static class WorkbookWriter
         }
         int lastRow = Math.Max(FirstDataRow, r - 1);
 
-        // text columns keep leading zeros etc.
         for (int c = 0; c < nCols; c++)
-            if (sheet.Columns[c].DataType is "Text" or "")
-                ws.Range(FirstDataRow, FirstParamCol + c, lastRow, FirstParamCol + c).Style.NumberFormat.Format = "@";
+        {
+            var info = sheet.Columns[c];
+            var col = ws.Range(FirstDataRow, FirstParamCol + c, lastRow, FirstParamCol + c);
+            if (info.Key == ParamKey.ElementId)
+            {
+                col.Style.Fill.BackgroundColor = IdFill;
+                col.Style.Font.FontColor = XLColor.Black;
+                col.Style.NumberFormat.Format = "0";
+            }
+            else if (info.StorageType is "String" or "Custom Parameter" || info.DataType is "Text")
+                col.Style.NumberFormat.Format = "@"; // keep leading zeros ("001") as typed
+            else if (info.Decimals is int d)
+                col.Style.NumberFormat.Format = d == 0 ? "0" : "0." + new string('0', d);
+        }
 
         foreach (var kv in sheet.Lists)
         {
-            int colIndex = kv.Key; var values = kv.Value;
-            for (int i = 0; i < values.Count; i++) lists.Cell(i + 1, listCol).Value = values[i];
-            var src = lists.Range(1, listCol, Math.Max(1, values.Count), listCol);
-            var dv = ws.Range(FirstDataRow, FirstParamCol + colIndex, lastRow, FirstParamCol + colIndex).CreateDataValidation();
-            dv.List(src, true);
+            var dv = ws.Range(FirstDataRow, FirstParamCol + kv.Key, lastRow, FirstParamCol + kv.Key).CreateDataValidation();
+            dv.List(lists.Get(kv.Value), true);
             dv.ErrorTitle = "Invalid value";
             dv.ErrorMessage = "Please choose a value from the list.";
-            listCol++;
         }
 
         ws.Row(KeyRow).Hide();
         ws.Column(UidCol).Hide();
         ws.SheetView.Freeze(HeaderRow, UidCol + 1);
         ws.Range(HeaderRow, FirstParamCol, lastRow, lastCol).SetAutoFilter();
-        ws.Columns(FirstParamCol, lastCol).AdjustToContents(HeaderRow, Math.Min(lastRow, 500), 8, 60);
+        ws.Columns(FirstParamCol, lastCol).AdjustToContents(FirstDataRow, Math.Min(lastRow, 500), 10, 60);
+        for (int c = 0; c < nCols; c++) // the header wraps, so only its first line needs to fit
+        {
+            var column = ws.Column(FirstParamCol + c);
+            column.Width = Math.Min(60, Math.Max(column.Width, titles[c].Length * 1.1 + 4));
+        }
 
         if (!protect) return;
         // structural rows/cols stay locked; data cells decided per kind in Style()
@@ -126,6 +209,45 @@ public static class WorkbookWriter
         prot.AllowElement(XLSheetProtectionElements.Sort);
         prot.AllowElement(XLSheetProtectionElements.AutoFilter);
     }
+
+    /// <summary>
+    /// Line 1 of each header: "Name [unit]". Columns that would still look identical (same title and kind)
+    /// get their origin appended, e.g. "Insulation Thickness (Shared)" (04 §2).
+    /// </summary>
+    public static List<string> HeaderTitles(IReadOnlyList<ParamInfo> columns)
+    {
+        var titles = columns.Select(c => c.Header).ToList();
+        var clashes = columns.Select((c, i) => (c, i))
+            .GroupBy(x => (titles[x.i], x.c.Scope))
+            .Where(g => g.Count() > 1)
+            .SelectMany(g => g);
+        foreach (var (c, i) in clashes)
+            titles[i] = $"{c.Name} ({OriginWord(c)}){(string.IsNullOrEmpty(c.Unit) ? "" : $" [{c.Unit}]")}";
+        return titles;
+    }
+
+    /// <summary>Four lines: title / storage type / Instance or Type / parameter group (04 §2).</summary>
+    public static string HeaderText(ParamInfo info, string title) =>
+        info.Origin == ParamOrigin.Pseudo
+            ? $"{title}\nCustom Parameter\n\n"
+            : $"{title}\n{info.StorageType}\n{(info.Scope == ParamScope.Type ? "Type" : "Instance")}\n{info.Group}";
+
+    private static string HeaderNote(ParamInfo info)
+    {
+        var note = $"{KindLabel(info)}\n{info.DataType}";
+        if (info.Origin != ParamOrigin.Pseudo) note += $"\n{OriginWord(info)}";
+        if (!string.IsNullOrEmpty(info.Group)) note += $"\n{info.Group}";
+        if (info.Scope == ParamScope.Type) note += "\nSame value required for all instances of a type.";
+        return note;
+    }
+
+    private static string OriginWord(ParamInfo p) => p.Origin switch
+    {
+        ParamOrigin.BuiltIn => "Built-in",
+        ParamOrigin.Shared => "Shared",
+        ParamOrigin.ProjectOrFamily => p.IsProjectParameter ? "Project" : "Family",
+        _ => "DocumentLink",
+    };
 
     private static void SetValue(IXLCell cell, object? v)
     {
@@ -170,28 +292,34 @@ public static class WorkbookWriter
         string[] lines =
         {
             "DocumentLink – Revit data workbook",
-            $"Model: {o.DocumentTitle}    Exported: {DateTime.Now:yyyy-MM-dd HH:mm}",
+            $"Model: {o.DocumentTitle}    Revit {o.RevitVersion}    Exported: {DateTime.Now:yyyy-MM-dd HH:mm}",
             "",
             "Colour legend",
             "  No fill – editable instance value",
             "  Yellow – type value (applies to every element of that type; keep it identical for all of them)",
             "  Red – read-only value, will not be imported",
             "  Dark grey – the parameter does not exist for this element",
+            "  Light grey – Element Id, the key of the row",
             "",
             "Rules",
             "  • Do not edit the hidden first row or hidden first column – they link rows to Revit elements.",
             "  • Do not insert columns before column B or rename sheets.",
             "  • When using Find & Replace, select the cells first so hidden cells are not touched.",
-            "  • You may delete or sort rows.",
+            "  • Cells with a dropdown only accept values from their list.",
+            "  • You may delete, sort and filter rows, and add your own sheets.",
             "",
             "Import back: Revit → DocumentLink → Excel Sync → Import…",
         };
         for (int i = 0; i < lines.Length; i++) ws.Cell(i + 1, 1).Value = lines[i];
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(1, 1).Style.Font.FontSize = 14;
+        ws.Cell(4, 1).Style.Font.Bold = true;
+        ws.Cell(11, 1).Style.Font.Bold = true;
         ws.Cell(6, 1).Style.Fill.BackgroundColor = TypeFill;
         ws.Cell(7, 1).Style.Fill.BackgroundColor = ReadOnlyFill;
+        ws.Cell(7, 1).Style.Font.FontColor = ReadOnlyFont;
         ws.Cell(8, 1).Style.Fill.BackgroundColor = MissingFill;
+        ws.Cell(9, 1).Style.Fill.BackgroundColor = IdFill;
         ws.Column(1).Width = 100;
     }
 
