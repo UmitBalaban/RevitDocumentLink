@@ -51,6 +51,16 @@ public static class ElementSource
             : list.OrderBy(e => e.Category?.Name).ThenBy(e => FamilyName(e)).ThenBy(e => e.Id.Id()).ToList();
     }
 
+    /// <summary>Replaces Revit's selection with the elements and zooms to them. Returns the count.</summary>
+    public static int SelectInRevit(UIApplication app, IEnumerable<Element> elements)
+    {
+        var uidoc = app.ActiveUIDocument;
+        var ids = elements.Select(e => e.Id).ToList();
+        uidoc.Selection.SetElementIds(ids);
+        if (ids.Count > 0) uidoc.ShowElements(ids);
+        return ids.Count;
+    }
+
     public static List<long> CurrentSelection(UIApplication app) =>
         app.ActiveUIDocument.Selection.GetElementIds().Select(i => i.Id()).ToList();
 

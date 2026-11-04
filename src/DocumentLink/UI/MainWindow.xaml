@@ -3,9 +3,14 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DocumentLink.UI.ViewModels"
         Title="DocumentLink – Excel Sync" Width="1240" Height="760" MinWidth="1000" MinHeight="640"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="12"
         PreviewKeyDown="Window_PreviewKeyDown">
+    <!-- Custom title bar (07_UI_V2 §1). Double-click on the title bar collapses the window to it (§8). -->
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -21,7 +26,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="20"/>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="120"/>
                         <ColumnDefinition Width="42"/>
                     </Grid.ColumnDefinitions>
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource KindGlyph}" VerticalAlignment="Center"/>
@@ -31,7 +36,8 @@
                             <TextBlock Text="{Binding OriginTag}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource SelLine}"/>
                         </Border>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding DataType}" FontSize="11" Margin="8,0,0,0" Style="{StaticResource Muted}"/>
+                    <TextBlock Grid.Column="2" Text="{Binding DataType}" FontSize="11" Margin="8,0,0,0" TextAlignment="Right"
+                               TextTrimming="CharacterEllipsis" Style="{StaticResource Muted}"/>
                     <TextBlock Grid.Column="3" Text="{Binding CoverageText}" FontSize="10" HorizontalAlignment="Right">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource Muted}">
@@ -47,7 +53,7 @@
                 </Grid>
             </DataTemplate>
 
-            <!-- Selected list row: glyph · "n. name" [tag] · coverage (only when < 100 %) -->
+            <!-- Selected list row: glyph · "n. name" [tag] · data type · coverage (only when < 100 %) -->
             <DataTemplate x:Key="SelectedRow" DataType="{x:Type vm:ParamRow}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -71,284 +77,514 @@
                                Visibility="{Binding IsPartial, Converter={StaticResource BoolToVis}}"/>
                 </Grid>
             </DataTemplate>
+
+            <!-- Collapsible group in the Available list; collapsed state is kept in MainViewModel.CollapsedGroups -->
+            <Style x:Key="CollapsibleGroup" TargetType="GroupItem">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="GroupItem">
+                            <StackPanel>
+                                <ToggleButton x:Name="tg" IsChecked="True" Focusable="False" Cursor="Hand"
+                                              Loaded="GroupToggle_Loaded" Checked="GroupToggle_Changed" Unchecked="GroupToggle_Changed">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="6,4">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="chev" Text="&#xE70D;" FontFamily="{StaticResource Glyphs}" FontSize="8" Width="14"
+                                                               Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Name}" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/>
+                                                    <TextBlock Text="{Binding ItemCount}" FontSize="10" Margin="6,0,0,0" Opacity="0.7" Foreground="{DynamicResource TextMuted}"/>
+                                                </StackPanel>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsChecked" Value="False">
+                                                    <Setter TargetName="chev" Property="Text" Value="&#xE76C;"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <ItemsPresenter x:Name="items"/>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger SourceName="tg" Property="IsChecked" Value="False">
+                                    <Setter TargetName="items" Property="Visibility" Value="Collapsed"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Clickable column header text -->
+            <Style x:Key="ColumnHeader" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="ToolTip" Value="Click to sort A–Z, again for Z–A"/>
+            </Style>
         </ResourceDictionary>
     </Window.Resources>
 
-    <DockPanel>
-        <!-- ===== Header: logo, name + version, profile, progress ===== -->
-        <Border DockPanel.Dock="Top" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,8">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image x:Name="Logo" Source="/DocumentLink;component/Resources/Icons/icon_light_32.png" Width="26" Height="26" Margin="0,0,10,0"/>
-                    <TextBlock Text="DocumentLink" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="VersionText" FontSize="11" Margin="8,2,0,0" Style="{StaticResource Muted}"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <Border BorderBrush="{DynamicResource Border}" Background="{DynamicResource Surface2}" BorderThickness="1" CornerRadius="14" Padding="10,2" Margin="0,0,4,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Profile" Style="{StaticResource Muted}" Margin="0,0,6,0"/>
-                            <ComboBox Width="180" ItemsSource="{Binding Profiles}" DisplayMemberPath="Name" SelectedItem="{Binding CurrentProfile}"
-                                      Background="Transparent" BorderBrush="Transparent" Padding="0,0,24,0"/>
-                        </StackPanel>
-                    </Border>
-                    <Button Style="{StaticResource PbIcon}" Content="&#xE74E;" ToolTip="Save profile" Command="{Binding SaveProfileCommand}"/>
-                    <Border BorderBrush="{DynamicResource Border}" Background="{DynamicResource Surface2}" BorderThickness="1" CornerRadius="14" Padding="10,3" Margin="8,0,0,0"
-                            ToolTip="Background progress">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding BusyText}" Style="{StaticResource Muted}" Margin="0,0,8,0"/>
-                            <ProgressBar Width="120" Height="6" IsIndeterminate="{Binding IsBusy}" Value="0"
-                                         Foreground="{DynamicResource Accent}" Background="{DynamicResource Border}" BorderThickness="0"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- ===== Source tabs (strip only; the body below is shared) ===== -->
-        <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,8,12,0" Background="{DynamicResource Surface}">
-            <TabControl x:Name="Tabs" SelectionChanged="Tabs_SelectionChanged" BorderThickness="0" Background="Transparent" Padding="0"
-                        ItemContainerStyle="{StaticResource SourceTab}">
-                <TabItem Header="Model"/>
-                <TabItem Header="Annotation"/>
-                <TabItem Header="Elements"/>
-                <TabItem Header="Schedules"/>
-                <TabItem Header="Spatial"/>
-            </TabControl>
-        </Border>
-
-        <!-- ===== Bottom bar: status + actions ===== -->
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
-            <DockPanel>
-                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-                    <Button Style="{StaticResource PbGhost}" Content="Reset" Command="{Binding ResetCommand}" ToolTip="Uncheck all categories and clear both parameter lists"/>
-                    <Button Style="{StaticResource PbButton}" Command="{Binding ImportCommand}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE896;" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Import…"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource PbPrimary}" Command="{Binding ExportCommand}" ToolTip="Export to Excel (Ctrl+E)">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE898;" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Export…"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
-                    <Run Text="{Binding CheckedCategoryCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" categories · "/>
-                    <Run Text="{Binding CheckedElementCount, Mode=OneWay, StringFormat={}{0:N0}}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" elements · "/>
-                    <Run Text="{Binding ParametersFound, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" parameters found · "/>
-                    <Run Text="{Binding Selected.Count, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" selected   "/>
-                    <Run Text="{Binding CoverageWarning, Mode=OneWay}" Foreground="{DynamicResource Warning}"/><Run Text="   "/>
-                    <Run Text="{Binding Status, Mode=OneWay}"/>
-                </TextBlock>
-            </DockPanel>
-        </Border>
-
-        <!-- ===== Toolbar: scope ===== -->
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="12,8">
-            <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6" Background="{DynamicResource Surface}" ClipToBounds="True">
-                <StackPanel Orientation="Horizontal">
-                    <RadioButton x:Name="ScopeModel" Style="{StaticResource Segment}" Content="Whole model" IsChecked="True" Checked="Scope_Checked" GroupName="Scope"/>
-                    <RadioButton x:Name="ScopeView" Style="{StaticResource Segment}" Content="Active view" Checked="Scope_Checked" GroupName="Scope"/>
-                    <RadioButton x:Name="ScopeSel" Style="{StaticResource Segment}" Content="Current selection" Checked="Scope_Checked" GroupName="Scope" Tag="Last"/>
-                </StackPanel>
-            </Border>
-            <Button Style="{StaticResource PbIcon}" Content="&#xE72C;" Margin="6,0,0,0" Command="{Binding LoadCategoriesCommand}"
-                    ToolTip="Refresh categories (e.g. after changing the active view or the selection in Revit)"/>
-        </StackPanel>
-
-        <!-- ===== Body: Categories · Available · move buttons · Selected ===== -->
-        <Grid Margin="12,0,12,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="280" MinWidth="200"/>
-                <ColumnDefinition Width="8"/>
-                <ColumnDefinition Width="*" MinWidth="300"/>
-                <ColumnDefinition Width="44"/>
-                <ColumnDefinition Width="*" MinWidth="240"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- Categories -->
-            <Border Grid.Column="0" Style="{StaticResource Panel}">
+    <Border x:Name="Root" BorderBrush="{DynamicResource Border}" BorderThickness="1">
+        <DockPanel>
+            <!-- ===== Title bar: logo, name + version, profile, progress, theme, help, window buttons ===== -->
+            <Border x:Name="TitleBar" DockPanel.Dock="Top" Height="44" Background="{DynamicResource Surface}"
+                    BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1">
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding CategoriesHeaderCount}" FontWeight="Normal" Style="{StaticResource Muted}"/>
-                            <CheckBox IsChecked="{Binding AllCategoriesChecked}" IsThreeState="False" VerticalAlignment="Center"
-                                      ToolTip="Check / uncheck all visible categories"/>
-                            <TextBlock Text="Categories" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                        </DockPanel>
-                    </Border>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
-                        <TextBox Style="{StaticResource PbSearch}" Tag="Search categories" Text="{Binding CategorySearch, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Border>
-                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}">
-                                <Run Text="{Binding CheckedElementCount, Mode=OneWay, StringFormat={}{0:N0}}"/><Run Text=" elements"/>
-                            </TextBlock>
-                            <CheckBox Content="Hide unchecked" IsChecked="{Binding HideUnchecked}" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
-                        </DockPanel>
-                    </Border>
-                    <Grid>
-                        <ListBox ItemsSource="{Binding CategoriesView}" Style="{StaticResource PbList}" ItemContainerStyle="{StaticResource CategoryItem}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button x:Name="CollapseButton" Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Collapse_Click"
+                                ToolTip="Collapse to the title bar (or double-click the title bar)"/>
+                        <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click"/>
+                        <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" FontFamily="{StaticResource Glyphs}" FontSize="10"
+                                Click="Close_Click" ToolTip="Close"/>
+                    </StackPanel>
+
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0"
+                                WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Border BorderBrush="{DynamicResource Border}" Background="{DynamicResource Surface2}" BorderThickness="1" CornerRadius="14" Padding="10,1,4,1" Margin="0,0,4,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Profile" Style="{StaticResource Muted}" Margin="0,0,6,0"/>
+                                <ComboBox Width="170" ItemsSource="{Binding Profiles}" DisplayMemberPath="Name" SelectedItem="{Binding CurrentProfile}"
+                                          Background="Transparent" BorderBrush="Transparent" Padding="0,2,24,2"/>
+                            </StackPanel>
+                        </Border>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE74E;" ToolTip="Save profile" Command="{Binding SaveProfileCommand}"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE710;" ToolTip="Save as new profile – coming in M4" IsEnabled="False"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE896;" ToolTip="Import profile – coming in M4" IsEnabled="False"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE74D;" ToolTip="Delete profile – coming in M4" IsEnabled="False"/>
+
+                        <Border BorderBrush="{DynamicResource Border}" Background="{DynamicResource Surface2}" BorderThickness="1" CornerRadius="14"
+                                Padding="10,4" Margin="8,0,8,0" ToolTip="Background progress">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding BusyText}" Style="{StaticResource Muted}" Margin="0,0,8,0"/>
+                                <ProgressBar Width="110" Height="6" IsIndeterminate="{Binding IsBusy}" Value="0"
+                                             Foreground="{DynamicResource Accent}" Background="{DynamicResource Border}" BorderThickness="0"/>
+                            </StackPanel>
+                        </Border>
+                        <Button x:Name="ThemeButton" Style="{StaticResource PbIcon}" Content="&#xE708;" Click="Theme_Click"
+                                ToolTip="Theme: follow Revit / light / dark"/>
+                        <Button x:Name="HelpButton" Style="{StaticResource PbIcon}" Content="&#xE897;" Click="Help_Click" ToolTip="Shortcuts and colours"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Image x:Name="Logo" Width="26" Height="26" Margin="0,0,10,0"/>
+                        <TextBlock Text="DocumentLink" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="VersionText" FontSize="11" Margin="8,2,0,0" Style="{StaticResource Muted}"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Help popup -->
+            <Popup x:Name="HelpPopup" DockPanel.Dock="Top" PlacementTarget="{Binding ElementName=HelpButton}" Placement="Bottom"
+                   StaysOpen="False" AllowsTransparency="True" HorizontalOffset="-300">
+                <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6"
+                        Padding="14,12" Width="330" TextElement.Foreground="{DynamicResource Text}" TextElement.FontSize="12">
+                    <StackPanel>
+                        <TextBlock Text="Parameter colours" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <Border Width="14" Height="12" Background="{DynamicResource InstBg}" BorderBrush="{DynamicResource InstLine}" BorderThickness="3,0,0,0" Margin="0,0,8,0"/>
+                            <TextBlock Text="Instance – editable per element"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <Border Width="14" Height="12" Background="{DynamicResource TypeBg}" BorderBrush="{DynamicResource TypeLine}" BorderThickness="3,0,0,0" Margin="0,0,8,0"/>
+                            <TextBlock Text="Type – one value for all elements of a type"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,2">
+                            <Border Width="14" Height="12" Background="{DynamicResource RoBg}" BorderBrush="{DynamicResource RoLine}" BorderThickness="3,0,0,0" Margin="0,0,8,0"/>
+                            <TextBlock Text="Read-only – exported, never imported"/>
+                        </StackPanel>
+                        <TextBlock Text="Coverage % = share of elements that have the parameter." Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+                        <TextBlock Text="Shortcuts" FontWeight="SemiBold" Margin="0,12,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="110"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <TextBlock Grid.Row="0" Text="Enter / Del" Style="{StaticResource Muted}"/><TextBlock Grid.Row="0" Grid.Column="1" Text="Add / remove parameters"/>
+                            <TextBlock Grid.Row="1" Text="Ctrl+↑ / Ctrl+↓" Style="{StaticResource Muted}"/><TextBlock Grid.Row="1" Grid.Column="1" Text="Move selected parameters"/>
+                            <TextBlock Grid.Row="2" Text="Double-click" Style="{StaticResource Muted}"/><TextBlock Grid.Row="2" Grid.Column="1" Text="Add / remove a parameter"/>
+                            <TextBlock Grid.Row="3" Text="Drag and drop" Style="{StaticResource Muted}"/><TextBlock Grid.Row="3" Grid.Column="1" Text="Add, remove or reorder"/>
+                            <TextBlock Grid.Row="4" Text="Ctrl+F" Style="{StaticResource Muted}"/><TextBlock Grid.Row="4" Grid.Column="1" Text="Search parameters"/>
+                            <TextBlock Grid.Row="5" Text="Ctrl+E / Ctrl+I" Style="{StaticResource Muted}"/><TextBlock Grid.Row="5" Grid.Column="1" Text="Export / import"/>
+                            <TextBlock Grid.Row="6" Text="Legend chip" Style="{StaticResource Muted}"/><TextBlock Grid.Row="6" Grid.Column="1" TextWrapping="Wrap" Text="Click: show/hide · Ctrl+click: only this · double-click: add all"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Popup>
+
+            <!-- Everything under the title bar; hidden while the window is collapsed -->
+            <DockPanel x:Name="MainContent">
+                <!-- ===== Tabs (strip only; the body below is shared by the source tabs) ===== -->
+                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="12,8,12,0" Background="{DynamicResource Surface}">
+                    <TabControl x:Name="Tabs" ItemsSource="{Binding Tabs}" SelectedIndex="{Binding SelectedTabIndex}" BorderThickness="0"
+                                Background="Transparent" Padding="0" ItemContainerStyle="{StaticResource SourceTab}"
+                                PreviewMouseRightButtonUp="Tabs_PreviewMouseRightButtonUp">
+                        <TabControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TabInfo}">
+                                <StackPanel Orientation="Horizontal" ToolTip="Right-click: open this tab on start">
+                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Symbols}" Margin="0,0,5,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Glyph}" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding Name}"/>
+                                    <Border Background="{DynamicResource AccentSoft}" CornerRadius="8" Padding="6,0" Margin="6,0,0,0" VerticalAlignment="Center">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Badge}" Value="0">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock Text="{Binding Badge}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                                    </Border>
+                                    <TextBlock Text="★" Foreground="{DynamicResource Star}" Margin="6,0,0,0"
+                                               Visibility="{Binding IsDefault, Converter={StaticResource BoolToVis}}"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </TabControl.ItemTemplate>
+                        <TabControl.ContentTemplate>
+                            <DataTemplate/>
+                        </TabControl.ContentTemplate>
+                    </TabControl>
+                </Border>
+
+                <!-- ===== Bottom bar: status + actions ===== -->
+                <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
+                    <DockPanel>
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+                            <Button Style="{StaticResource PbGhost}" Content="Reset" Command="{Binding ResetCommand}" ToolTip="Uncheck all categories and clear both parameter lists"/>
+                            <Button Style="{StaticResource PbButton}" Click="PreviewTab_Click" ToolTip="Open the Preview / Edit tab">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Symbols}" Text="▦" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Preview / Edit"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SplitMain}" Command="{Binding ImportCommand}" ToolTip="Import from Excel (Ctrl+I)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE896;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Import"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="ImportArrow" Style="{StaticResource SplitArrow}" Click="ImportArrow_Click" ToolTip="More import options and recent files"/>
+                            <Button Style="{StaticResource SplitMainPrimary}" Command="{Binding ExportCommand}" ToolTip="Export to Excel (Ctrl+E)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE898;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Export"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SplitArrowPrimary}" IsEnabled="False" ToolTip="Export options – coming in M2"/>
+                        </StackPanel>
+                        <TextBlock VerticalAlignment="Center" Foreground="{DynamicResource TextMuted}" TextTrimming="CharacterEllipsis">
+                            <Run Text="{Binding CheckedCategoryCount, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" categories · "/>
+                            <Run Text="{Binding CheckedElementCount, Mode=OneWay, StringFormat={}{0:N0}}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" elements · "/>
+                            <Run Text="{Binding ParametersFound, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" parameters found · "/>
+                            <Run Text="{Binding Selected.Count, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource Text}"/><Run Text=" selected   "/>
+                            <Run Text="{Binding CoverageWarning, Mode=OneWay}" Foreground="{DynamicResource Warning}"/><Run Text="   "/>
+                            <Run Text="{Binding Status, Mode=OneWay}"/>
+                        </TextBlock>
+                    </DockPanel>
+                </Border>
+
+                <!-- ===== Preview / Edit tab (M6.5) ===== -->
+                <Border Visibility="{Binding IsPreviewTab, Converter={StaticResource BoolToVis}}" Margin="12" Style="{StaticResource Panel}">
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
+                        <TextBlock Text="▦" FontFamily="{StaticResource Symbols}" FontSize="36" HorizontalAlignment="Center" Foreground="{DynamicResource Accent}"/>
+                        <TextBlock Text="Preview / Edit" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
+                        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource Muted}"
+                                   Text="Shows the sheets exactly as they will be exported, lets you edit cells and update the model without Excel. Coming in M6.5."/>
+                    </StackPanel>
+                </Border>
+
+                <!-- ===== Source tabs: toolbar + four columns ===== -->
+                <DockPanel>
+                    <DockPanel.Style>
+                        <Style TargetType="DockPanel">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsPreviewTab}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DockPanel.Style>
+
+                    <!-- Toolbar -->
+                    <DockPanel DockPanel.Dock="Top" Margin="12,8">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Section box around the checked elements – coming in M7">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xF158;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Section box"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Isolate in the active view – coming in M7">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE7B3;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Isolate"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Reset isolation / section box – coming in M7">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE777;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Reset view"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Export / import project standards – coming in M8">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE713;" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Project standards"/>
+                                    <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE70D;" FontSize="8" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="6" Background="{DynamicResource Surface}" ClipToBounds="True">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton x:Name="ScopeModel" Style="{StaticResource Segment}" Content="Whole model" IsChecked="True" Checked="Scope_Checked" GroupName="Scope"/>
+                                    <RadioButton x:Name="ScopeView" Style="{StaticResource Segment}" Content="Active view" Checked="Scope_Checked" GroupName="Scope"/>
+                                    <RadioButton x:Name="ScopeSel" Style="{StaticResource Segment}" Content="Current selection" Checked="Scope_Checked" GroupName="Scope" Tag="Last"/>
+                                </StackPanel>
+                            </Border>
+                            <Button Style="{StaticResource PbIcon}" Content="&#xE72C;" Margin="6,0,0,0" Command="{Binding LoadCategoriesCommand}"
+                                    ToolTip="Refresh categories (e.g. after changing the active view or the selection in Revit)"/>
+                            <CheckBox Content="Include linked files" Margin="16,0,0,0" IsEnabled="False" ToolTip="Coming in M5"/>
+                            <CheckBox Content="Export by type" Margin="14,0,0,0" IsEnabled="False" ToolTip="One row per type instead of per element – coming in M5"/>
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Body: Categories · Available · move buttons · Selected -->
+                    <Grid x:Name="BodyGrid" Margin="12,0,12,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="280" MinWidth="200" MaxWidth="520"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*" MinWidth="320"/>
+                            <ColumnDefinition Width="44"/>
+                            <ColumnDefinition Width="*" MinWidth="240"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Categories -->
+                        <Border Grid.Column="0" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
                                     <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat={}{0:N0}}" FontSize="11" Style="{StaticResource Muted}"/>
-                                        <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"/>
-                                        <TextBlock Text="{Binding Label}" Margin="6,0,8,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding CategoriesHeaderCount}" FontWeight="Normal" Style="{StaticResource Muted}"/>
+                                        <CheckBox IsChecked="{Binding AllCategoriesChecked}" IsThreeState="False" ToolTip="Check / uncheck all visible categories"/>
+                                        <TextBlock Text="Categories" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                     </DockPanel>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                        <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" Margin="12" Style="{StaticResource Muted}" VerticalAlignment="Top"/>
+                                </Border>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}" Padding="8,6,8,0" BorderThickness="0">
+                                    <ComboBox ItemsSource="{x:Static vm:MainViewModel.DisciplineOptions}" SelectedItem="{Binding DisciplineOption}"
+                                              ToolTip="Show only the categories of one discipline"/>
+                                </Border>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <TextBox Style="{StaticResource PbSearch}" Tag="Search categories" Text="{Binding CategorySearch, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Muted}">
+                                            <Run Text="{Binding CheckedElementCount, Mode=OneWay, StringFormat={}{0:N0}}"/><Run Text=" elements"/>
+                                        </TextBlock>
+                                        <CheckBox Content="Hide unchecked" IsChecked="{Binding HideUnchecked}" Foreground="{DynamicResource TextMuted}"/>
+                                    </DockPanel>
+                                </Border>
+                                <Grid>
+                                    <ListBox x:Name="CategoryList" ItemsSource="{Binding CategoriesView}" Style="{StaticResource PbList}"
+                                             ItemContainerStyle="{StaticResource CategoryItem}" SelectionMode="Extended"
+                                             PreviewMouseRightButtonUp="CategoryList_PreviewMouseRightButtonUp">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat={}{0:N0}}" FontSize="11" Style="{StaticResource Muted}"/>
+                                                    <CheckBox IsChecked="{Binding IsChecked}"/>
+                                                    <TextBlock Text="{Binding Label}" Margin="6,0,8,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Text="{Binding EmptyText}" TextWrapping="Wrap" Margin="12" Style="{StaticResource Muted}" VerticalAlignment="Top"/>
+                                </Grid>
+                            </DockPanel>
+                        </Border>
+
+                        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent" ToolTip="Drag to resize"/>
+
+                        <!-- Available parameters -->
+                        <Border Grid.Column="2" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding FoundText}" FontWeight="Normal" Style="{StaticResource Muted}"/>
+                                        <TextBlock Text="Available parameters" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <DockPanel>
+                                        <ComboBox DockPanel.Dock="Right" Width="170" Margin="6,0,0,0" ItemsSource="{x:Static vm:MainViewModel.GroupModes}"
+                                                  SelectedIndex="{Binding GroupModeIndex}"/>
+                                        <TextBox x:Name="ParamSearchBox" Style="{StaticResource PbSearch}" Tag="Search name, group or GUID"
+                                                 ToolTip="Searches name, parameter group, GUID and built-in name (Ctrl+F)"
+                                                 Text="{Binding ParamSearch, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DockPanel>
+                                </Border>
+                                <!-- Sortable column headers -->
+                                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="29,3,18,3">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="120"/>
+                                            <ColumnDefinition Width="42"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Style="{StaticResource ColumnHeader}" MouseLeftButtonUp="SortName_Click">
+                                            <Run Text="Name"/><Run Text="{Binding SortGlyphName, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="1" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" MouseLeftButtonUp="SortDataType_Click">
+                                            <Run Text="Data type"/><Run Text="{Binding SortGlyphDataType, Mode=OneWay}"/>
+                                        </TextBlock>
+                                        <TextBlock Grid.Column="2" Style="{StaticResource ColumnHeader}" HorizontalAlignment="Right" MouseLeftButtonUp="SortCoverage_Click">
+                                            <Run Text="Cov."/><Run Text="{Binding SortGlyphCoverage, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Legend chips = filters. Click: show/hide · Ctrl+click: only this kind · Double-click: add all of this kind -->
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}" Padding="5,6">
+                                    <UniformGrid Rows="1">
+                                        <Border x:Name="ChipInstance" Style="{StaticResource LegendChip}" Background="{DynamicResource InstBg}" BorderBrush="{DynamicResource InstLine}"
+                                                MouseLeftButtonDown="Chip_MouseLeftButtonDown"
+                                                ToolTip="Click: show / hide instance parameters · Ctrl+click: show only these · Double-click: add all shown">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource GlyphInstance}" Fill="{DynamicResource InstLine}" Width="14" Height="14" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Instance" Margin="5,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding InstanceCount}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border x:Name="ChipType" Style="{StaticResource LegendChip}" Background="{DynamicResource TypeBg}" BorderBrush="{DynamicResource TypeLine}"
+                                                MouseLeftButtonDown="Chip_MouseLeftButtonDown"
+                                                ToolTip="Click: show / hide type parameters · Ctrl+click: show only these · Double-click: add all shown">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource GlyphType}" Stroke="{DynamicResource TypeLine}" StrokeThickness="1.8" Width="14" Height="14" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Type" Margin="5,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding TypeCount}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border x:Name="ChipReadOnly" Style="{StaticResource LegendChip}" Background="{DynamicResource RoBg}" BorderBrush="{DynamicResource RoLine}"
+                                                MouseLeftButtonDown="Chip_MouseLeftButtonDown"
+                                                ToolTip="Click: show / hide read-only parameters · Ctrl+click: show only these · Double-click: add all shown">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <Path Data="{StaticResource GlyphReadOnly}" Fill="{DynamicResource RoLine}" Width="14" Height="14" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Read-only" Margin="5,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding ReadOnlyCount}" FontWeight="Bold" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </UniformGrid>
+                                </Border>
+
+                                <!-- Details of the highlighted parameter -->
+                                <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="8"
+                                        DataContext="{Binding Highlighted}" TextElement.FontSize="11">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <Trigger Property="DataContext" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Text="Parameter" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Row="1" Text="Kind" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding KindLabel}"/>
+                                        <TextBlock Grid.Row="2" Text="Data type" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DataType}"/>
+                                        <TextBlock Grid.Row="3" Text="Origin" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
+                                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Info.OriginLabel, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Padding="0"
+                                                 Background="Transparent" Foreground="{DynamicResource Text}" ToolTip="Selectable – copy the GUID or built-in name"/>
+                                        <TextBlock Grid.Row="4" Text="Group" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Info.Group}"/>
+                                        <TextBlock Grid.Row="5" Text="Coverage" Style="{StaticResource Muted}" Margin="0,0,12,0"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CoverageDetail}"/>
+                                    </Grid>
+                                </Border>
+
+                                <ListBox x:Name="AvailableList" ItemsSource="{Binding AvailableView}" Style="{StaticResource PbList}"
+                                         ItemContainerStyle="{StaticResource ParamItem}" ItemTemplate="{StaticResource AvailableRow}"
+                                         SelectionMode="Extended" SelectionChanged="List_SelectionChanged" AllowDrop="True"
+                                         MouseDoubleClick="Available_DoubleClick" KeyDown="Available_KeyDown"
+                                         PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp"
+                                         PreviewMouseMove="List_PreviewMouseMove" DragOver="List_DragOver" Drop="Available_Drop"
+                                         PreviewMouseRightButtonUp="ParamList_PreviewMouseRightButtonUp">
+                                    <ListBox.GroupStyle>
+                                        <GroupStyle ContainerStyle="{StaticResource CollapsibleGroup}"/>
+                                    </ListBox.GroupStyle>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Move buttons -->
+                        <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <Button Style="{StaticResource PbIcon}" Content="&#xE76C;" ToolTip="Add (Enter)"
+                                    Command="{Binding AddCommand}" CommandParameter="{Binding SelectedItems, ElementName=AvailableList}"/>
+                            <Button Style="{StaticResource PbIcon}" Content="&#xE76B;" ToolTip="Remove (Del)"
+                                    Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
+                            <Button Style="{StaticResource PbSymbol}" Content="»" FontSize="16" ToolTip="Add all shown" Margin="2,14,2,2" Command="{Binding AddAllCommand}"/>
+                            <Button Style="{StaticResource PbSymbol}" Content="«" FontSize="16" ToolTip="Remove all" Command="{Binding RemoveAllCommand}"/>
+                        </StackPanel>
+
+                        <!-- Selected parameters -->
+                        <Border Grid.Column="4" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Count}" FontWeight="Normal" Style="{StaticResource Muted}"/>
+                                        <TextBlock Text="Selected · Excel column order" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <TextBox Style="{StaticResource PbSearch}" Tag="Search selected" Text="{Binding SelectedSearch, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button Style="{StaticResource PbSymbol}" Content="⤒" ToolTip="Move to top"
+                                                Command="{Binding MoveTopCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
+                                        <Button Style="{StaticResource PbSymbol}" Content="▲" FontSize="10" ToolTip="Move up (Ctrl+↑)"
+                                                Command="{Binding MoveUpCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
+                                        <Button Style="{StaticResource PbSymbol}" Content="▼" FontSize="10" ToolTip="Move down (Ctrl+↓)"
+                                                Command="{Binding MoveDownCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
+                                        <Button Style="{StaticResource PbSymbol}" Content="⤓" ToolTip="Move to bottom"
+                                                Command="{Binding MoveBottomCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
+                                        <Button Style="{StaticResource PbSymbol}" Content="A↓" FontSize="11" ToolTip="Sort A–Z" Command="{Binding SortSelectedCommand}"/>
+                                        <Button Style="{StaticResource PbIcon}" Content="&#xE74D;" ToolTip="Clear" Command="{Binding RemoveAllCommand}"/>
+                                    </StackPanel>
+                                </Border>
+                                <ListBox x:Name="SelectedList" ItemsSource="{Binding SelectedView}" Style="{StaticResource PbList}"
+                                         ItemContainerStyle="{StaticResource ParamItem}" ItemTemplate="{StaticResource SelectedRow}"
+                                         SelectionMode="Extended" SelectionChanged="List_SelectionChanged" AllowDrop="True"
+                                         MouseDoubleClick="Selected_DoubleClick" KeyDown="Selected_KeyDown"
+                                         PreviewMouseLeftButtonDown="List_PreviewMouseLeftButtonDown" PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp"
+                                         PreviewMouseMove="List_PreviewMouseMove" DragOver="List_DragOver" Drop="Selected_Drop"
+                                         PreviewMouseRightButtonUp="ParamList_PreviewMouseRightButtonUp"/>
+                            </DockPanel>
+                        </Border>
                     </Grid>
                 </DockPanel>
-            </Border>
-
-            <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
-
-            <!-- Available parameters -->
-            <Border Grid.Column="2" Style="{StaticResource Panel}">
-                <DockPanel>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding FoundText}" FontWeight="Normal" Style="{StaticResource Muted}"/>
-                            <TextBlock Text="Available parameters" VerticalAlignment="Center"/>
-                        </DockPanel>
-                    </Border>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
-                        <DockPanel>
-                            <ComboBox DockPanel.Dock="Right" Width="160" Margin="6,0,0,0" ItemsSource="{x:Static vm:MainViewModel.GroupModes}"
-                                      SelectedIndex="{Binding GroupModeIndex}" VerticalContentAlignment="Center"/>
-                            <TextBox x:Name="ParamSearchBox" Style="{StaticResource PbSearch}" Tag="Search name, group or GUID" ToolTip="Searches name, parameter group, GUID and built-in name (Ctrl+F)"
-                                     Text="{Binding ParamSearch, UpdateSourceTrigger=PropertyChanged}"/>
-                        </DockPanel>
-                    </Border>
-
-                    <!-- Legend chips = filters. Click: show/hide · Ctrl+click: only this kind · Double-click: add all of this kind -->
-                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}" Padding="5,6">
-                        <UniformGrid Rows="1">
-                            <Border x:Name="ChipInstance" Style="{StaticResource LegendChip}" Background="{DynamicResource InstBg}" BorderBrush="{DynamicResource InstLine}"
-                                    MouseLeftButtonDown="Chip_MouseLeftButtonDown"
-                                    ToolTip="Click: show / hide instance parameters · Ctrl+click: show only these · Double-click: add all shown">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource GlyphInstance}" Fill="{DynamicResource InstLine}" Width="14" Height="14" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Instance" Margin="5,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding InstanceCount}" FontWeight="Bold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="ChipType" Style="{StaticResource LegendChip}" Background="{DynamicResource TypeBg}" BorderBrush="{DynamicResource TypeLine}"
-                                    MouseLeftButtonDown="Chip_MouseLeftButtonDown"
-                                    ToolTip="Click: show / hide type parameters · Ctrl+click: show only these · Double-click: add all shown">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource GlyphType}" Stroke="{DynamicResource TypeLine}" StrokeThickness="1.8" Width="14" Height="14" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Type" Margin="5,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding TypeCount}" FontWeight="Bold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                            <Border x:Name="ChipReadOnly" Style="{StaticResource LegendChip}" Background="{DynamicResource RoBg}" BorderBrush="{DynamicResource RoLine}"
-                                    MouseLeftButtonDown="Chip_MouseLeftButtonDown"
-                                    ToolTip="Click: show / hide read-only parameters · Ctrl+click: show only these · Double-click: add all shown">
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource GlyphReadOnly}" Fill="{DynamicResource RoLine}" Width="14" Height="14" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Read-only" Margin="5,0,6,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding ReadOnlyCount}" FontWeight="Bold" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
-                    </Border>
-
-                    <!-- Details of the highlighted parameter -->
-                    <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface2}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="8"
-                            DataContext="{Binding Highlighted}" TextElement.FontSize="11">
-                        <Border.Style>
-                            <Style TargetType="Border">
-                                <Style.Triggers>
-                                    <Trigger Property="DataContext" Value="{x:Null}">
-                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                    </Trigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/>
-                            </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Text="Parameter" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
-                            <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Grid.Row="1" Text="Kind" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding KindLabel}"/>
-                            <TextBlock Grid.Row="2" Text="Data type" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding DataType}"/>
-                            <TextBlock Grid.Row="3" Text="Origin" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
-                            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Info.OriginLabel, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Padding="0"
-                                     Background="Transparent" Foreground="{DynamicResource Text}" ToolTip="Selectable – copy the GUID or built-in name"/>
-                            <TextBlock Grid.Row="4" Text="Group" Style="{StaticResource Muted}" Margin="0,0,12,2"/>
-                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Info.Group}"/>
-                            <TextBlock Grid.Row="5" Text="Coverage" Style="{StaticResource Muted}" Margin="0,0,12,0"/>
-                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding CoverageDetail}"/>
-                        </Grid>
-                    </Border>
-
-                    <ListBox x:Name="AvailableList" ItemsSource="{Binding AvailableView}" Style="{StaticResource PbList}"
-                             ItemContainerStyle="{StaticResource ParamItem}" ItemTemplate="{StaticResource AvailableRow}"
-                             SelectionMode="Extended" SelectionChanged="List_SelectionChanged"
-                             MouseDoubleClick="Available_DoubleClick" KeyDown="Available_KeyDown">
-                        <ListBox.GroupStyle>
-                            <GroupStyle HeaderTemplate="{StaticResource GroupHeader}"/>
-                        </ListBox.GroupStyle>
-                    </ListBox>
-                </DockPanel>
-            </Border>
-
-            <!-- Move buttons -->
-            <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Center">
-                <Button Style="{StaticResource PbIcon}" Content="&#xE76C;" ToolTip="Add (Enter)"
-                        Command="{Binding AddCommand}" CommandParameter="{Binding SelectedItems, ElementName=AvailableList}"/>
-                <Button Style="{StaticResource PbIcon}" Content="&#xE76B;" ToolTip="Remove (Del)"
-                        Command="{Binding RemoveCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
-                <Button Style="{StaticResource PbSymbol}" Content="»" FontSize="16" ToolTip="Add all shown" Margin="2,14,2,2" Command="{Binding AddAllCommand}"/>
-                <Button Style="{StaticResource PbSymbol}" Content="«" FontSize="16" ToolTip="Remove all" Command="{Binding RemoveAllCommand}"/>
-            </StackPanel>
-
-            <!-- Selected parameters -->
-            <Border Grid.Column="4" Style="{StaticResource Panel}">
-                <DockPanel>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="{Binding Selected.Count}" FontWeight="Normal" Style="{StaticResource Muted}"/>
-                            <TextBlock Text="Selected · Excel column order" VerticalAlignment="Center"/>
-                        </DockPanel>
-                    </Border>
-                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
-                        <TextBox Style="{StaticResource PbSearch}" Tag="Search selected" Text="{Binding SelectedSearch, UpdateSourceTrigger=PropertyChanged}"/>
-                    </Border>
-                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <Button Style="{StaticResource PbSymbol}" Content="⤒" ToolTip="Move to top"
-                                    Command="{Binding MoveTopCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
-                            <Button Style="{StaticResource PbSymbol}" Content="▲" FontSize="10" ToolTip="Move up (Ctrl+↑)"
-                                    Command="{Binding MoveUpCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
-                            <Button Style="{StaticResource PbSymbol}" Content="▼" FontSize="10" ToolTip="Move down (Ctrl+↓)"
-                                    Command="{Binding MoveDownCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
-                            <Button Style="{StaticResource PbSymbol}" Content="⤓" ToolTip="Move to bottom"
-                                    Command="{Binding MoveBottomCommand}" CommandParameter="{Binding SelectedItems, ElementName=SelectedList}"/>
-                            <Button Style="{StaticResource PbSymbol}" Content="A↓" FontSize="11" ToolTip="Sort A–Z" Command="{Binding SortSelectedCommand}"/>
-                            <Button Style="{StaticResource PbIcon}" Content="&#xE74D;" ToolTip="Clear" Command="{Binding RemoveAllCommand}"/>
-                        </StackPanel>
-                    </Border>
-                    <ListBox x:Name="SelectedList" ItemsSource="{Binding SelectedView}" Style="{StaticResource PbList}"
-                             ItemContainerStyle="{StaticResource ParamItem}" ItemTemplate="{StaticResource SelectedRow}"
-                             SelectionMode="Extended" SelectionChanged="List_SelectionChanged"
-                             MouseDoubleClick="Selected_DoubleClick" KeyDown="Selected_KeyDown"/>
-                </DockPanel>
-            </Border>
-        </Grid>
-    </DockPanel>
+            </DockPanel>
+        </DockPanel>
+    </Border>
 </Window>

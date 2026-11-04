@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Windows.Media.Imaging;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Events;
@@ -33,7 +33,7 @@ public class App : IExternalApplication
         try
         {
             RevitTask.Initialize();
-            UI.ThemeManager.SetTheme(Compat.IsDarkTheme());
+            UI.ThemeManager.SetRevitTheme(Compat.IsDarkTheme());
             CreateRibbon(application);
 #if !REVIT2023
             application.ThemeChanged += OnThemeChanged;
@@ -78,7 +78,7 @@ public class App : IExternalApplication
     private static void OnThemeChanged(object? sender, ThemeChangedEventArgs e)
     {
         ApplyIcons();
-        UI.ThemeManager.SetTheme(Compat.IsDarkTheme());
+        UI.ThemeManager.SetRevitTheme(Compat.IsDarkTheme());
     }
 #endif
 

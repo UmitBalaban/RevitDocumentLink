@@ -24,6 +24,11 @@
     <SolidColorBrush x:Key="SelLine" Color="#2F7FD0"/>
     <SolidColorBrush x:Key="RowDivider" Color="#0A000000"/>
 
+    <SolidColorBrush x:Key="ScrollThumb" Color="#C3C9D2"/>
+    <SolidColorBrush x:Key="ScrollThumbHover" Color="#98A2B3"/>
+    <SolidColorBrush x:Key="CaptionHover" Color="#E6EAF0"/>
+    <SolidColorBrush x:Key="Star" Color="#E0A030"/>
+
     <SolidColorBrush x:Key="Warning" Color="#B26B00"/>
     <SolidColorBrush x:Key="Danger" Color="#B3261E"/>
 </ResourceDictionary>

@@ -1,17 +1,29 @@
 using System.Windows;
+using DocumentLink.Infrastructure;
 
 namespace DocumentLink.UI;
 
 /// <summary>
 /// Swaps the Colors.Light / Colors.Dark dictionary of our windows. Styles use DynamicResource, so a swap
-/// recolours an open window. App updates <see cref="IsDark"/> from Revit's theme (Compat.IsDarkTheme).
+/// recolours an open window. The theme follows Revit (App reports it via <see cref="SetRevitTheme"/>)
+/// unless the user picked Light or Dark in the title bar (stored in settings).
 /// </summary>
 public static class ThemeManager
 {
+    public const string FollowRevit = "Revit";
     private const string ColorsPath = "/DocumentLink;component/UI/Theme/Colors.";
     private static readonly List<Window> Windows = new();
+    private static bool _revitIsDark;
 
-    public static bool IsDark { get; private set; }
+    public static bool IsDark => Mode switch
+    {
+        "Light" => false,
+        "Dark" => true,
+        _ => _revitIsDark,
+    };
+
+    /// <summary>"Revit", "Light" or "Dark".</summary>
+    public static string Mode => SettingsStore.Current.Theme;
 
     /// <summary>Raised after the theme has been applied to all registered windows.</summary>
     public static event Action? ThemeChanged;
@@ -24,10 +36,22 @@ public static class ThemeManager
         window.Closed += (_, _) => Windows.Remove(window);
     }
 
-    public static void SetTheme(bool dark)
+    public static void SetRevitTheme(bool dark)
     {
-        IsDark = dark;
-        foreach (var w in Windows.ToList()) Apply(w, dark);
+        _revitIsDark = dark;
+        ApplyAll();
+    }
+
+    public static void SetMode(string mode)
+    {
+        SettingsStore.Current.Theme = mode;
+        SettingsStore.Save();
+        ApplyAll();
+    }
+
+    private static void ApplyAll()
+    {
+        foreach (var w in Windows.ToList()) Apply(w, IsDark);
         ThemeChanged?.Invoke();
     }
 

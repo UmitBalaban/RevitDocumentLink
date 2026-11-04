@@ -66,17 +66,68 @@ public partial class ParamRow : ObservableObject
         Name.ContainsIgnoreCase(search) || Info.Group.ContainsIgnoreCase(search) || Info.Key.Id.ContainsIgnoreCase(search);
 }
 
+/// <summary>One entry of the tab strip: five source tabs + Preview / Edit.</summary>
+public partial class TabInfo : ObservableObject
+{
+    public required string Name { get; init; }
+    public string Glyph { get; init; } = "";
+    /// <summary>Number of checked sources on the tab (0 = no badge).</summary>
+    [ObservableProperty] private int _badge;
+    /// <summary>★ = tab opened on start.</summary>
+    [ObservableProperty] private bool _isDefault;
+}
+
+public sealed record DisciplineOption(Discipline Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public enum ParamSortColumn { Name, DataType, Coverage }
+
 /// <summary>Main window state. Model / Annotation tabs end-to-end (M1 picker + M2/M3 baseline).</summary>
 public partial class MainViewModel : ObservableObject
 {
+    public const int PreviewTabIndex = 5;
+
     public static IReadOnlyList<string> GroupModes { get; } = new[] { "Group: parameter group", "Group: none (A–Z)", "Group: kind" };
 
+    public static IReadOnlyList<DisciplineOption> DisciplineOptions { get; } =
+        Enum.GetValues(typeof(Discipline)).Cast<Discipline>()
+            .Select(d => new DisciplineOption(d, d == Discipline.All ? "All disciplines" : d.ToString()))
+            .ToList();
+
+    /// <summary>What each source tab remembers while another tab is open.</summary>
+    private sealed class TabState
+    {
+        public HashSet<long> Checked = new();
+        public List<ParamRow> Selected = new();
+    }
+
     private readonly CultureInfo _culture = CultureInfo.InvariantCulture;
+    private readonly Dictionary<SourceTab, TabState> _tabStates = new();
+    private SourceTab? _categoriesTab;
     private Dictionary<string, ParamInfo> _infoByKey = new();
     private HashSet<ParamRow> _selectedSet = new();
     private int _scanVersion;
     private int _busyCount;
     private bool _bulkCategoryChange;
+    private ParamSortColumn _sortColumn = ParamSortColumn.Name;
+    private bool _sortDescending;
+
+    public ObservableCollection<TabInfo> Tabs { get; } = new()
+    {
+        new TabInfo { Name = "Model" },
+        new TabInfo { Name = "Annotation" },
+        new TabInfo { Name = "Elements" },
+        new TabInfo { Name = "Schedules" },
+        new TabInfo { Name = "Spatial" },
+        new TabInfo { Name = "Preview / Edit", Glyph = "▦" },
+    };
+
+    /// <summary>Group headers the user collapsed in the Available list (survives list refreshes).</summary>
+    public HashSet<string> CollapsedGroups { get; } = new();
+
+    public IReadOnlyList<RecentFile> RecentFiles => SettingsStore.Current.RecentFiles;
 
     public ObservableCollection<CategoryRow> Categories { get; } = new();
     public ObservableCollection<ParamRow> Available { get; } = new();
@@ -88,6 +139,9 @@ public partial class MainViewModel : ObservableObject
     public ICollectionView SelectedView { get; }
 
     [ObservableProperty] private SourceTab _tab = SourceTab.Model;
+    [ObservableProperty] private int _selectedTabIndex;
+    [ObservableProperty] private bool _isPreviewTab;
+    [ObservableProperty] private DisciplineOption _disciplineOption = DisciplineOptions[0];
     [ObservableProperty] private ElementScope _scope = ElementScope.WholeModel;
     [ObservableProperty] private string _categorySearch = "";
     [ObservableProperty] private bool _hideUnchecked;
@@ -119,6 +173,7 @@ public partial class MainViewModel : ObservableObject
         CategoriesView = CollectionViewSource.GetDefaultView(Categories);
         CategoriesView.Filter = o => o is CategoryRow r &&
             (!HideUnchecked || r.IsChecked) &&
+            Disciplines.Matches(r.Item.BuiltInName, DisciplineOption.Value) &&
             (string.IsNullOrWhiteSpace(CategorySearch) || r.Item.Name.ContainsIgnoreCase(CategorySearch));
 
         AvailableView = (ListCollectionView)CollectionViewSource.GetDefaultView(Available);
@@ -130,6 +185,25 @@ public partial class MainViewModel : ObservableObject
         Selected.CollectionChanged += OnSelectedChanged;
 
         foreach (var p in ProfileStore.LoadAll()) Profiles.Add(p);
+
+        var start = SettingsStore.Current.DefaultTab;
+        if (start < 0 || start > PreviewTabIndex) start = 0;
+        Tabs[start].IsDefault = true;
+        _selectedTabIndex = start;
+        _isPreviewTab = start == PreviewTabIndex;
+        if (start < PreviewTabIndex) _tab = (SourceTab)start;
+    }
+
+    private TabState State(SourceTab tab) =>
+        _tabStates.TryGetValue(tab, out var s) ? s : _tabStates[tab] = new TabState();
+
+    /// <summary>★ tab: opened when the window starts.</summary>
+    public void SetDefaultTab(int index)
+    {
+        foreach (var t in Tabs) t.IsDefault = false;
+        Tabs[index].IsDefault = true;
+        SettingsStore.Current.DefaultTab = index;
+        SettingsStore.Save();
     }
 
     public int ParametersFound => Available.Count;
@@ -156,8 +230,46 @@ public partial class MainViewModel : ObservableObject
     partial void OnShowTypeChanged(bool value) => RefreshAvailable();
     partial void OnShowReadOnlyChanged(bool value) => RefreshAvailable();
     partial void OnGroupModeIndexChanged(int value) => ApplyGrouping();
-    partial void OnTabChanged(SourceTab value) => _ = LoadCategoriesAsync();
     partial void OnScopeChanged(ElementScope value) => _ = LoadCategoriesAsync();
+    partial void OnDisciplineOptionChanged(DisciplineOption value) { CategoriesView.Refresh(); OnPropertyChanged(nameof(AllCategoriesChecked)); }
+
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        IsPreviewTab = value == PreviewTabIndex;
+        if (IsPreviewTab || (int)Tab == value) return;
+
+        // Park the current tab's checked categories and selected parameters, then restore the new tab's.
+        var old = State(Tab);
+        old.Checked = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToHashSet();
+        old.Selected = Selected.ToList();
+        Tabs[(int)Tab].Badge = old.Checked.Count;
+        Tab = (SourceTab)value;
+    }
+
+    partial void OnTabChanged(SourceTab value)
+    {
+        var state = State(value);
+        _selectedSet = new HashSet<ParamRow>(state.Selected);
+        Selected.Clear();
+        foreach (var r in state.Selected) Selected.Add(r);
+        _ = LoadCategoriesAsync();
+    }
+
+    /// <summary>Column header click: sort A–Z, click again for Z–A (inside groups).</summary>
+    public void SortBy(ParamSortColumn column)
+    {
+        _sortDescending = _sortColumn == column && !_sortDescending;
+        _sortColumn = column;
+        ApplyGrouping();
+        OnPropertyChanged(nameof(SortGlyphName));
+        OnPropertyChanged(nameof(SortGlyphDataType));
+        OnPropertyChanged(nameof(SortGlyphCoverage));
+    }
+
+    private string SortGlyph(ParamSortColumn c) => _sortColumn != c ? "" : _sortDescending ? " ▼" : " ▲";
+    public string SortGlyphName => SortGlyph(ParamSortColumn.Name);
+    public string SortGlyphDataType => SortGlyph(ParamSortColumn.DataType);
+    public string SortGlyphCoverage => SortGlyph(ParamSortColumn.Coverage);
 
     private bool MatchesSearch(ParamRow r) => string.IsNullOrWhiteSpace(ParamSearch) || r.Matches(ParamSearch);
 
@@ -177,28 +289,35 @@ public partial class MainViewModel : ObservableObject
             {
                 case 0:
                     AvailableView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ParamRow.GroupHeader)));
-                    AvailableView.CustomSort = new RowComparer(r => r.GroupHeader);
+                    AvailableView.CustomSort = new RowComparer(r => r.GroupHeader, _sortColumn, _sortDescending);
                     break;
                 case 2:
                     AvailableView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ParamRow.KindHeader)));
-                    AvailableView.CustomSort = new RowComparer(r => ((int)r.Kind).ToString(CultureInfo.InvariantCulture));
+                    AvailableView.CustomSort = new RowComparer(r => ((int)r.Kind).ToString(CultureInfo.InvariantCulture), _sortColumn, _sortDescending);
                     break;
                 default:
-                    AvailableView.CustomSort = new RowComparer(_ => "");
+                    AvailableView.CustomSort = new RowComparer(_ => "", _sortColumn, _sortDescending);
                     break;
             }
         }
     }
 
-    /// <summary>Sorts by group key, then name, then instance before type.</summary>
-    private sealed class RowComparer(Func<ParamRow, string> group) : IComparer
+    /// <summary>Sorts by group key (always ascending), then by the chosen column, then name, then instance before type.</summary>
+    private sealed class RowComparer(Func<ParamRow, string> group, ParamSortColumn column, bool descending) : IComparer
     {
         public int Compare(object? x, object? y)
         {
             if (x is not ParamRow a || y is not ParamRow b) return 0;
             var c = string.Compare(group(a), group(b), StringComparison.CurrentCultureIgnoreCase);
             if (c != 0) return c;
-            c = string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+            c = column switch
+            {
+                ParamSortColumn.DataType => string.Compare(a.DataType, b.DataType, StringComparison.CurrentCultureIgnoreCase),
+                ParamSortColumn.Coverage => a.Info.Coverage.CompareTo(b.Info.Coverage),
+                _ => 0,
+            };
+            if (c == 0) c = string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+            if (descending) c = -c;
             return c != 0 ? c : a.Info.Scope.CompareTo(b.Info.Scope);
         }
     }
@@ -208,7 +327,10 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     public async Task LoadCategoriesAsync()
     {
-        var keepChecked = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToHashSet();
+        // Refresh on the same tab keeps the current ticks; a tab switch restores that tab's parked ticks.
+        if (_categoriesTab == Tab) State(Tab).Checked = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToHashSet();
+        var keepChecked = State(Tab).Checked;
+        _categoriesTab = Tab;
         if (Tab is not (SourceTab.Model or SourceTab.Annotation)) // TODO(M5/M6)
         {
             Categories.Clear();
@@ -219,9 +341,11 @@ public partial class MainViewModel : ObservableObject
 
         await Busy("Reading categories…", async () =>
         {
-            var type = Tab == SourceTab.Model ? Autodesk.Revit.DB.CategoryType.Model : Autodesk.Revit.DB.CategoryType.Annotation;
+            var tab = Tab;
+            var type = tab == SourceTab.Model ? Autodesk.Revit.DB.CategoryType.Model : Autodesk.Revit.DB.CategoryType.Annotation;
             var scope = Scope;
             var items = await RevitTask.RunAsync(app => ElementSource.ListCategories(app, type, scope));
+            if (tab != Tab) return; // the user switched tabs meanwhile; that tab loads its own list
             Categories.Clear();
             foreach (var i in items)
             {
@@ -428,6 +552,65 @@ public partial class MainViewModel : ObservableObject
         SetCategoriesChecked(Categories.ToList(), false);
     }
 
+    /// <summary>Drop on the Selected list: rows from Available are inserted, rows from Selected are moved.</summary>
+    public void DropOnSelected(IReadOnlyList<ParamRow> rows, int index)
+    {
+        var moving = rows.Distinct().ToList();
+        foreach (var r in moving)
+        {
+            var i = Selected.IndexOf(r);
+            if (i < 0) continue;
+            if (i < index) index--;
+            Selected.RemoveAt(i);
+        }
+        index = Math.Max(0, Math.Min(index, Selected.Count));
+        foreach (var r in moving)
+        {
+            Selected.Insert(index++, r);
+            _selectedSet.Add(r);
+        }
+        RefreshAvailable();
+    }
+
+    public void RemoveSelectedRows(IReadOnlyList<ParamRow> rows) => RemoveRows(rows.ToList());
+
+    // ---------- Context-menu actions ----------
+
+    public void CheckOnly(CategoryRow row)
+    {
+        _bulkCategoryChange = true;
+        try { foreach (var c in Categories) c.IsChecked = c == row; }
+        finally { _bulkCategoryChange = false; }
+        if (HideUnchecked) CategoriesView.Refresh();
+        AfterCategoriesChanged(rescan: true);
+    }
+
+    /// <summary>Selects the in-scope elements of the given categories in Revit.</summary>
+    public async Task SelectCategoriesInModelAsync(IReadOnlyList<CategoryRow> rows)
+    {
+        if (rows.Count == 0) return;
+        var req = new ExportRequest { Tab = Tab, Scope = Scope, CategoryIds = rows.Select(r => r.Item.Id).ToList() };
+        await Busy("Selecting in Revit…", async () =>
+        {
+            var n = await RevitTask.RunAsync(app => ElementSource.SelectInRevit(app, ElementSource.Collect(app, req)));
+            Status = $"{n:N0} elements selected in Revit.";
+        });
+    }
+
+    /// <summary>Selects the in-scope elements that do not have the parameter (07_UI_V2 §8).</summary>
+    public async Task SelectElementsMissingAsync(ParamRow row)
+    {
+        var req = BuildRequest();
+        if (req.CategoryIds.Count == 0) return;
+        var key = row.Info.Key;
+        await Busy("Selecting in Revit…", async () =>
+        {
+            var n = await RevitTask.RunAsync(app => ElementSource.SelectInRevit(app,
+                ElementSource.Collect(app, req).Where(e => ParamResolver.Find(e, key) is null)));
+            Status = n == 0 ? $"Every element has '{row.Name}'." : $"{n:N0} elements without '{row.Name}' selected in Revit.";
+        });
+    }
+
     // ---------- Export / import ----------
 
     [RelayCommand]
@@ -437,6 +620,8 @@ public partial class MainViewModel : ObservableObject
         if (req.CategoryIds.Count == 0) { MessageBox.Show("Please select at least one category.", "DocumentLink"); return; }
 
         var dlg = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "DocumentLink export.xlsx", OverwritePrompt = false };
+        var folder = SettingsStore.Current.LastExportFolder;
+        if (folder is not null && Directory.Exists(folder)) dlg.InitialDirectory = folder;
         if (dlg.ShowDialog() != true) return;
 
         await Busy("Exporting…", async () =>
@@ -456,6 +641,8 @@ public partial class MainViewModel : ObservableObject
                 return (s, o);
             });
             await Task.Run(() => WorkbookWriter.Write(dlg.FileName, sheets, opts));
+            SettingsStore.Current.LastExportFolder = Path.GetDirectoryName(dlg.FileName);
+            SettingsStore.AddRecent(dlg.FileName);
             Status = $"Exported {sheets.Sum(s => s.Rows.Count)} elements to {Path.GetFileName(dlg.FileName)}";
             if (MessageBox.Show("Export finished. Open the file?", "DocumentLink", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
@@ -467,10 +654,24 @@ public partial class MainViewModel : ObservableObject
     {
         var dlg = new OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx" };
         if (dlg.ShowDialog() != true) return;
+        await ImportFileAsync(dlg.FileName);
+    }
+
+    /// <summary>Import ▾ → recent file.</summary>
+    public async Task ImportFileAsync(string file)
+    {
+        if (!File.Exists(file))
+        {
+            MessageBox.Show($"The file no longer exists:{Environment.NewLine}{file}", "DocumentLink");
+            SettingsStore.Current.RecentFiles.RemoveAll(r => string.Equals(r.Path, file, StringComparison.OrdinalIgnoreCase));
+            SettingsStore.Save();
+            return;
+        }
 
         await Busy("Importing…", async () =>
         {
-            var read = await Task.Run(() => WorkbookReader.Read(dlg.FileName));
+            var read = await Task.Run(() => WorkbookReader.Read(file));
+            SettingsStore.AddRecent(file);
             if (read.Problems.Count > 0)
                 MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "DocumentLink – import", MessageBoxButton.OK, MessageBoxImage.Warning);
             if (read.Sheets.Count == 0) return;
@@ -524,6 +725,7 @@ public partial class MainViewModel : ObservableObject
         CheckedCategoryCount = cats.Count;
         CheckedElementCount = cats.Sum(c => c.Count);
         OnPropertyChanged(nameof(CategoriesHeaderCount));
+        if (_categoriesTab == Tab) Tabs[(int)Tab].Badge = cats.Count;
 
         var partial = Selected.Where(r => r.IsPartial).ToList();
         CoverageWarning = partial.Count switch
