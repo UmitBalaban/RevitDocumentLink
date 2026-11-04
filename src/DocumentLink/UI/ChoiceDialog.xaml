@@ -16,6 +16,10 @@
     <StackPanel Margin="18,16">
         <TextBlock x:Name="Heading" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
         <TextBlock x:Name="Message" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
+        <TextBox x:Name="Input" Visibility="Collapsed" Margin="0,10,0,0" Padding="6,5" VerticalContentAlignment="Center"
+                 Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Border}"
+                 CaretBrush="{DynamicResource Text}"/>
+        <TextBlock x:Name="InputError" Visibility="Collapsed" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Danger}"/>
         <StackPanel x:Name="Buttons" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0"/>
     </StackPanel>
 </Window>

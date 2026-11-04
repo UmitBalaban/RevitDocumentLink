@@ -64,6 +64,16 @@ public partial class MainWindow : Window
     {
         if (e.PropertyName is nameof(MainViewModel.ShowInstance) or nameof(MainViewModel.ShowType) or nameof(MainViewModel.ShowReadOnly))
             UpdateChips();
+        else if (e.PropertyName == nameof(MainViewModel.Scope)) // a profile can change the scope
+        {
+            var target = _vm.Scope switch
+            {
+                ElementScope.ActiveView => ScopeView,
+                ElementScope.Selection => ScopeSel,
+                _ => ScopeModel,
+            };
+            if (target.IsChecked != true) target.IsChecked = true;
+        }
     }
 
     private void UpdateChips()
@@ -216,6 +226,16 @@ public partial class MainWindow : Window
             }
         }
         OpenBelow(menu, ImportArrow);
+    }
+
+    private void ProfileMore_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = NewMenu();
+        menu.Items.Add(MenuItem("Rename profile…", () => _vm.RenameProfileCommand.Execute(null), enabled: _vm.HasProfile));
+        menu.Items.Add(MenuItem("Export profile (.json)…", () => _vm.ExportProfileCommand.Execute(null), enabled: _vm.HasProfile));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Open profiles folder", () => _vm.OpenProfilesFolderCommand.Execute(null)));
+        OpenBelow(menu, ProfileMore);
     }
 
     private async void ExportArrow_Click(object sender, RoutedEventArgs e)

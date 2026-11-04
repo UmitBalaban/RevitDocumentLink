@@ -55,7 +55,7 @@
 
             <!-- Selected list row: glyph · "n. name" [tag] · data type · coverage (only when < 100 %) -->
             <DataTemplate x:Key="SelectedRow" DataType="{x:Type vm:ParamRow}">
-                <Grid>
+                <Grid x:Name="Row" Background="Transparent">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="20"/>
                         <ColumnDefinition Width="*"/>
@@ -75,7 +75,17 @@
                     <TextBlock Grid.Column="3" Text="{Binding CoverageText}" FontSize="10" HorizontalAlignment="Right"
                                Foreground="{DynamicResource Warning}" FontWeight="SemiBold"
                                Visibility="{Binding IsPartial, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Grid.Column="3" Text="⚠" FontSize="11" HorizontalAlignment="Right"
+                               Foreground="{DynamicResource Warning}" FontWeight="SemiBold"
+                               Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>
                 </Grid>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsMissing}" Value="True">
+                        <Setter TargetName="Row" Property="Opacity" Value="0.5"/>
+                        <Setter TargetName="Row" Property="ToolTip"
+                                Value="None of the checked elements has this parameter. It stays in the profile but is not exported."/>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
             </DataTemplate>
 
             <!-- Collapsible group in the Available list; collapsed state is kept in MainViewModel.CollapsedGroups -->
@@ -149,10 +159,14 @@
                                           Background="Transparent" BorderBrush="Transparent" Padding="0,2,24,2"/>
                             </StackPanel>
                         </Border>
-                        <Button Style="{StaticResource PbIcon}" Content="&#xE74E;" ToolTip="Save profile" Command="{Binding SaveProfileCommand}"/>
-                        <Button Style="{StaticResource PbIcon}" Content="&#xE710;" ToolTip="Save as new profile – coming in M4" IsEnabled="False"/>
-                        <Button Style="{StaticResource PbIcon}" Content="&#xE896;" ToolTip="Import profile – coming in M4" IsEnabled="False"/>
-                        <Button Style="{StaticResource PbIcon}" Content="&#xE74D;" ToolTip="Delete profile – coming in M4" IsEnabled="False"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE74E;" Command="{Binding SaveProfileCommand}"
+                                ToolTip="Save profile – categories, parameters in order, scope and export options"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE710;" ToolTip="Save as new profile…" Command="{Binding SaveProfileAsCommand}"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE896;" ToolTip="Import profile (.json)…" Command="{Binding ImportProfileCommand}"/>
+                        <Button Style="{StaticResource PbIcon}" Content="&#xE74D;" ToolTip="Delete profile" Command="{Binding DeleteProfileCommand}"
+                                IsEnabled="{Binding HasProfile}"/>
+                        <Button x:Name="ProfileMore" Style="{StaticResource PbIcon}" Content="&#xE712;" Click="ProfileMore_Click"
+                                ToolTip="Rename, export profile, open profiles folder"/>
 
                         <Border BorderBrush="{DynamicResource Border}" Background="{DynamicResource Surface2}" BorderThickness="1" CornerRadius="14"
                                 Padding="10,4" Margin="8,0,8,0" ToolTip="Background progress">

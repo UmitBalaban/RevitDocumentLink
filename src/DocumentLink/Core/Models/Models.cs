@@ -159,14 +159,38 @@ public sealed class ExportRequest
     public bool SingleSheet { get; init; }
 }
 
+/// <summary>A selected parameter in a profile: its key plus the name to show when the model doesn't have it.</summary>
+public sealed class ProfileParameter
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+}
+
+/// <summary>Saved configuration (01 §4). JSON, one file per profile.</summary>
 public sealed class Profile
 {
+    public const int CurrentFormat = 2;
+
+    /// <summary>1 = ParameterKeys only (0.1–0.5), 2 = Parameters with names + export options.</summary>
+    public int Format { get; set; } = CurrentFormat;
     public string Name { get; set; } = "Default";
     public SourceTab Tab { get; set; }
     public ElementScope Scope { get; set; }
     /// <summary>Category BuiltInCategory names or schedule names (names survive across models, ids don't).</summary>
     public List<string> Sources { get; set; } = new();
-    public List<string> ParameterKeys { get; set; } = new();
+    /// <summary>Selected parameters in Excel column order.</summary>
+    public List<ProfileParameter> Parameters { get; set; } = new();
+    /// <summary>Format 1 only; read for old files, no longer written.</summary>
+    public List<string>? ParameterKeys { get; set; }
     public bool SortByType { get; set; }
     public bool SingleSheet { get; set; }
+    public bool IncludeInstructions { get; set; } = true;
+    public bool ProtectReadOnly { get; set; }
+    public bool OpenFileAfterExport { get; set; } = true;
+
+    /// <summary>Selected parameters of either format.</summary>
+    public IEnumerable<ProfileParameter> AllParameters() =>
+        Parameters.Count > 0 || ParameterKeys is null
+            ? Parameters
+            : ParameterKeys.Select(k => new ProfileParameter { Key = k, Name = ParamKey.TryParse(k)?.Id ?? k });
 }

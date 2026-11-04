@@ -56,7 +56,9 @@ public partial class ParamRow : ObservableObject
         _ => Info.Scope == ParamScope.Type ? "Type · read-only" : "Instance · read-only",
     };
 
-    public bool IsPartial => Info.Total > 0 && Info.Coverage < Info.Total;
+    public bool IsPartial => Info.Total > 0 && Info.Coverage < Info.Total && !IsMissing;
+    /// <summary>Selected (e.g. from a profile) but on none of the checked elements: greyed, kept, not exported.</summary>
+    public bool IsMissing => Info.Total > 0 && Info.Coverage == 0;
     private double CoveragePercent => Info.Total == 0 ? 0 : 100.0 * Info.Coverage / Info.Total;
     // Floor so that 99.9 % never shows as 100 %.
     public string CoverageText => Info.Total == 0 ? "" : $"{Math.Floor(CoveragePercent):0}%";
@@ -242,7 +244,10 @@ public partial class MainViewModel : ObservableObject
     partial void OnShowTypeChanged(bool value) => RefreshAvailable();
     partial void OnShowReadOnlyChanged(bool value) => RefreshAvailable();
     partial void OnGroupModeIndexChanged(int value) => ApplyGrouping();
-    partial void OnScopeChanged(ElementScope value) => _ = LoadCategoriesAsync();
+    partial void OnScopeChanged(ElementScope value)
+    {
+        if (!_quietProfileChange) _ = LoadCategoriesAsync();
+    }
     partial void OnDisciplineOptionChanged(DisciplineOption value) { CategoriesView.Refresh(); OnPropertyChanged(nameof(AllCategoriesChecked)); }
 
     partial void OnSelectedTabIndexChanged(int value)
@@ -264,7 +269,7 @@ public partial class MainViewModel : ObservableObject
         _selectedSet = new HashSet<ParamRow>(state.Selected);
         Selected.Clear();
         foreach (var r in state.Selected) Selected.Add(r);
-        _ = LoadCategoriesAsync();
+        if (!_quietProfileChange) _ = LoadCategoriesAsync();
     }
 
     /// <summary>Column header click: sort A–Z, click again for Z–A (inside groups).</summary>
@@ -342,6 +347,9 @@ public partial class MainViewModel : ObservableObject
         // Refresh on the same tab keeps the current ticks; a tab switch restores that tab's parked ticks.
         if (_categoriesTab == Tab) State(Tab).Checked = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToHashSet();
         var keepChecked = State(Tab).Checked;
+        var profile = _pendingProfile;
+        _pendingProfile = null;
+        if (profile is not null) keepChecked = ProfileCategoryIds(profile);
         _categoriesTab = Tab;
         if (Tab is not (SourceTab.Model or SourceTab.Annotation)) // TODO(M5/M6)
         {
@@ -369,6 +377,7 @@ public partial class MainViewModel : ObservableObject
                 : scope == ElementScope.Selection ? "Nothing is selected in Revit. Select elements, then press ↻."
                 : "No elements in this scope.";
             AfterCategoriesChanged(rescan: true);
+            if (profile is not null) ReportProfileGaps(profile);
         });
     }
 
@@ -973,31 +982,223 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    // ---------- Profiles (01 §4) ----------
+
+    /// <summary>Selecting a profile in the combo applies it; set while the combo is changed from code.</summary>
+    private bool _quietProfileChange;
+    /// <summary>Profile whose categories are ticked by the next LoadCategoriesAsync.</summary>
+    private Profile? _pendingProfile;
+
+    public bool HasProfile => CurrentProfile is not null;
+
+    partial void OnCurrentProfileChanged(Profile? value)
+    {
+        OnPropertyChanged(nameof(HasProfile));
+        if (!_quietProfileChange && value is not null) _ = ApplyProfileAsync(value);
+    }
+
+    private void SelectProfileQuietly(Profile? p)
+    {
+        _quietProfileChange = true;
+        try { CurrentProfile = p; }
+        finally { _quietProfileChange = false; }
+    }
+
+    /// <summary>Profile from the current window state. Sources/parameters the model lacks are kept from <paramref name="previous"/>.</summary>
+    private Profile Snapshot(string name, Profile? previous)
+    {
+        var listed = new HashSet<string>(Categories.Select(c => c.Item.BuiltInName));
+        var sources = Categories.Where(c => c.IsChecked).Select(c => c.Item.BuiltInName).ToList();
+        if (previous is not null && previous.Tab == Tab)
+            sources.AddRange(previous.Sources.Where(s => !listed.Contains(s) && !sources.Contains(s)));
+
+        return new Profile
+        {
+            Name = name, Tab = Tab, Scope = Scope, SortByType = SortByType, SingleSheet = SingleSheet,
+            Sources = sources,
+            // missing (greyed) parameters are part of Selected, so they stay in the profile
+            Parameters = Selected.Select(s => new ProfileParameter { Key = s.Info.Key.ToString(), Name = s.Info.Name }).ToList(),
+            IncludeInstructions = ExportInstructions, ProtectReadOnly = ExportProtect, OpenFileAfterExport = ExportOpenFile,
+        };
+    }
+
+    private void Store(Profile p, Profile? replaces = null)
+    {
+        ProfileStore.Save(p);
+        var old = replaces ?? Profiles.FirstOrDefault(x => string.Equals(x.Name, p.Name, StringComparison.OrdinalIgnoreCase));
+        if (old is not null) Profiles.Remove(old);
+        var at = 0;
+        while (at < Profiles.Count && string.Compare(Profiles[at].Name, p.Name, StringComparison.CurrentCultureIgnoreCase) < 0) at++;
+        Profiles.Insert(at, p);
+        SelectProfileQuietly(p);
+    }
+
+    private static string? AskProfileName(string heading, string initial, string ok, string? except = null) =>
+        ChoiceDialog.AskText(DialogOwner, heading, "", initial, ok,
+            name => ProfileStore.Validate(name, mustBeNew: true, except: except));
+
     [RelayCommand]
     private void SaveProfile()
     {
-        var name = CurrentProfile?.Name ?? "Default";
-        var p = new Profile
-        {
-            Name = name, Tab = Tab, Scope = Scope, SortByType = SortByType, SingleSheet = SingleSheet,
-            Sources = Categories.Where(c => c.IsChecked).Select(c => c.Item.BuiltInName).ToList(),
-            ParameterKeys = Selected.Select(s => s.Info.Key.ToString()).ToList(),
-        };
-        ProfileStore.Save(p);
-        var existing = Profiles.FirstOrDefault(x => x.Name == name);
-        if (existing is not null) Profiles.Remove(existing);
-        Profiles.Add(p);
-        CurrentProfile = p;
+        if (CurrentProfile is null) { SaveProfileAs(); return; }
+        Store(Snapshot(CurrentProfile.Name, CurrentProfile), CurrentProfile);
+        Status = $"Profile '{CurrentProfile.Name}' saved.";
+    }
+
+    [RelayCommand]
+    private void SaveProfileAs()
+    {
+        var suggestion = ProfileStore.UniqueName(CurrentProfile?.Name ?? $"{Tab} – {Categories.FirstOrDefault(c => c.IsChecked)?.Item.Name ?? "profile"}");
+        var name = AskProfileName("Save as new profile", suggestion, "Save");
+        if (name is null) return;
+        Store(Snapshot(name, CurrentProfile));
         Status = $"Profile '{name}' saved.";
     }
-    // TODO(M4): Save as new / rename / delete / import / export profile, apply profile on selection.
+
+    [RelayCommand]
+    private void RenameProfile()
+    {
+        var p = CurrentProfile;
+        if (p is null) return;
+        var name = AskProfileName("Rename profile", p.Name, "Rename", except: p.Name);
+        if (name is null || name == p.Name) return;
+        var old = p.Name;
+        ProfileStore.Rename(p, name);
+        Profiles.Remove(p);
+        Store(p); // re-sorts the list and re-selects it
+        Status = $"Profile '{old}' renamed to '{name}'.";
+    }
+
+    [RelayCommand]
+    private void DeleteProfile()
+    {
+        var p = CurrentProfile;
+        if (p is null) return;
+        if (ChoiceDialog.Ask(DialogOwner, $"Delete profile '{p.Name}'?",
+                "The profile file is deleted. The current selection in the window stays as it is.", "Delete", "Cancel") != 0) return;
+        ProfileStore.Delete(p.Name);
+        Profiles.Remove(p);
+        SelectProfileQuietly(null);
+        Status = $"Profile '{p.Name}' deleted.";
+    }
+
+    [RelayCommand]
+    private async Task ImportProfileAsync()
+    {
+        var dlg = new OpenFileDialog { Filter = "DocumentLink profile (*.json)|*.json", Title = "Import profile" };
+        if (dlg.ShowDialog() != true) return;
+
+        Profile p;
+        try { p = ProfileStore.Import(dlg.FileName); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(ex.Message, "DocumentLink");
+            return;
+        }
+
+        if (string.IsNullOrEmpty(p.Name) || p.Name == "Imported profile")
+            p.Name = Path.GetFileNameWithoutExtension(dlg.FileName);
+        if (ProfileStore.Validate(p.Name, mustBeNew: false) is not null) p.Name = "Imported profile";
+        if (ProfileStore.Exists(p.Name))
+        {
+            var choice = ChoiceDialog.Ask(DialogOwner, $"A profile named '{p.Name}' already exists",
+                "Replace it with the imported one, or keep both (the imported one gets a number)?", "Keep both", "Replace", "Cancel");
+            if (choice is < 0 or 2) return;
+            if (choice == 0) p.Name = ProfileStore.UniqueName(p.Name);
+        }
+        Store(p);
+        Status = $"Profile '{p.Name}' imported.";
+        await ApplyProfileAsync(p);
+    }
+
+    [RelayCommand]
+    private void ExportProfile()
+    {
+        if (CurrentProfile is null) return;
+        var dlg = new SaveFileDialog
+        {
+            Filter = "DocumentLink profile (*.json)|*.json",
+            FileName = CurrentProfile.Name + ".json",
+            Title = "Export profile",
+        };
+        if (dlg.ShowDialog() != true) return;
+        ProfileStore.Export(CurrentProfile, dlg.FileName);
+        Status = $"Profile '{CurrentProfile.Name}' exported.";
+    }
+
+    [RelayCommand]
+    private void OpenProfilesFolder()
+    {
+        Directory.CreateDirectory(ProfileStore.Folder);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ProfileStore.Folder) { UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// Switches to the profile's tab and scope, ticks its categories and puts its parameters into Selected.
+    /// Parameters are placed first as stand-ins; the scan that follows the ticks swaps in the real rows and
+    /// leaves the ones this model doesn't have greyed with ⚠ (01 §4).
+    /// </summary>
+    private async Task ApplyProfileAsync(Profile p)
+    {
+        if (p.Tab is not (SourceTab.Model or SourceTab.Annotation))
+        {
+            MessageBox.Show($"Profile '{p.Name}' is for the {p.Tab} tab, which comes in a later milestone.", "DocumentLink");
+            return;
+        }
+
+        _quietProfileChange = true; // tab / scope changes below must not each reload the categories
+        try
+        {
+            if (SelectedTabIndex != (int)p.Tab) SelectedTabIndex = (int)p.Tab;
+            Scope = p.Scope;
+        }
+        finally { _quietProfileChange = false; }
+
+        SortByType = p.SortByType;
+        SingleSheet = p.SingleSheet;
+        ExportInstructions = p.IncludeInstructions;
+        ExportProtect = p.ProtectReadOnly;
+        ExportOpenFile = p.OpenFileAfterExport;
+
+        var rows = new List<ParamRow>();
+        foreach (var pp in p.AllParameters())
+        {
+            var key = ParamKey.TryParse(pp.Key);
+            if (key is null) continue;
+            var info = _infoByKey.TryGetValue(pp.Key, out var known) ? known
+                : new ParamInfo { Key = key, Name = string.IsNullOrEmpty(pp.Name) ? key.Id : pp.Name };
+            rows.Add(new ParamRow { Info = info });
+        }
+        _selectedSet = new HashSet<ParamRow>(rows);
+        Selected.Clear();
+        foreach (var r in rows) Selected.Add(r);
+        State(Tab).Selected = rows;
+
+        _pendingProfile = p;
+        _categoriesTab = null; // don't park the current ticks over the profile's
+        await LoadCategoriesAsync();
+    }
+
+    /// <summary>Category ids of the profile: built-in category ids equal the BuiltInCategory value in every model.</summary>
+    private static HashSet<long> ProfileCategoryIds(Profile p) =>
+        p.Sources.Select(s => Enum.TryParse<Autodesk.Revit.DB.BuiltInCategory>(s, out var bic) ? (long)bic : 0)
+            .Where(id => id != 0).ToHashSet();
+
+    private void ReportProfileGaps(Profile p)
+    {
+        var listed = new HashSet<string>(Categories.Select(c => c.Item.BuiltInName));
+        var missing = p.Sources.Count(s => !listed.Contains(s));
+        Status = missing == 0 ? $"Profile '{p.Name}' applied."
+            : $"Profile '{p.Name}' applied – {missing} of its categories have no elements in this scope.";
+    }
 
     private ExportRequest BuildRequest() => new()
     {
         Tab = Tab,
         Scope = Scope,
         CategoryIds = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList(),
-        Parameters = Selected.Select(s => s.Info.Key).ToList(),
+        // greyed parameters (not on any element) are kept in the list and the profile, but not exported
+        Parameters = Selected.Where(s => !s.IsMissing).Select(s => s.Info.Key).ToList(),
         SortByType = SortByType,
         SingleSheet = SingleSheet,
     };
