@@ -14,6 +14,28 @@ public static class ParamResolver
         [BuiltInParameter.VIEW_FAMILY_SCHEDULES] = BuiltInParameter.ELEM_FAMILY_PARAM,
     };
 
+    // Identity parameters that Revit reports as writable (setting the ElementId changes the element's type),
+    // but which are read-only by our value rules (08 §"Family and Type … all read-only"). The type is changed
+    // through the fixed Type column only.
+    private static readonly HashSet<BuiltInParameter> ForcedReadOnly = new()
+    {
+        BuiltInParameter.ELEM_FAMILY_PARAM,
+        BuiltInParameter.ELEM_FAMILY_AND_TYPE_PARAM,
+        BuiltInParameter.ELEM_TYPE_PARAM,
+        BuiltInParameter.SYMBOL_FAMILY_NAME_PARAM,
+        BuiltInParameter.SYMBOL_FAMILY_AND_TYPE_NAMES_PARAM,
+        BuiltInParameter.ALL_MODEL_FAMILY_NAME,
+        BuiltInParameter.ELEM_CATEGORY_PARAM,
+        BuiltInParameter.ELEM_CATEGORY_PARAM_MT,
+        BuiltInParameter.VIEW_FAMILY,
+        BuiltInParameter.VIEW_FAMILY_SCHEDULES,
+    };
+
+    /// <summary>Parameter.IsReadOnly plus the identity parameters above. Use this instead of p.IsReadOnly.</summary>
+    public static bool IsReadOnly(Parameter p) =>
+        p.IsReadOnly ||
+        (p.Definition is InternalDefinition idef && ForcedReadOnly.Contains(idef.BuiltInParameter));
+
     public static ParamKey KeyOf(Parameter p, ParamScope scope)
     {
         if (p.Definition is InternalDefinition idef && idef.BuiltInParameter != BuiltInParameter.INVALID)
@@ -88,7 +110,7 @@ public static class ParamResolver
             StorageType = p.StorageType.ToString(),
             Decimals = decimals,
             Group = group,
-            IsReadOnly = p.IsReadOnly,
+            IsReadOnly = IsReadOnly(p),
             Unit = unit,
             // Project parameters have a ParameterElement in the document; family parameters don't.
             IsProjectParameter = key.Origin == ParamOrigin.ProjectOrFamily && doc.GetElement(p.Id) is ParameterElement,

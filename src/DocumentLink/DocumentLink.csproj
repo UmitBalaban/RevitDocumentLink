@@ -22,7 +22,7 @@
     <Platforms>x64</Platforms>
     <RootNamespace>DocumentLink</RootNamespace>
     <AssemblyName>DocumentLink</AssemblyName>
-    <Version>0.4.0</Version>
+    <Version>0.4.1</Version>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>bin\$(Configuration)\R$(RevitVersion)\</OutputPath>

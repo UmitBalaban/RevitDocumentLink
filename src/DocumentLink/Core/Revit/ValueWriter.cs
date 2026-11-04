@@ -19,7 +19,7 @@ public static class ValueWriter
         }
 
         var p = ParamResolver.Find(e, key) ?? throw new InvalidOperationException("Parameter not found on element.");
-        if (p.IsReadOnly) throw new InvalidOperationException("Parameter is read-only.");
+        if (ParamResolver.IsReadOnly(p)) throw new InvalidOperationException("Parameter is read-only.");
 
         var text = Text(value, culture);
         var dataType = p.Definition.GetDataType();

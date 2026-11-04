@@ -53,7 +53,7 @@ public static class ValueReader
         var p = ParamResolver.Find(e, key);
         if (p is null) return (null, CellKind.Missing);
 
-        var kind = p.IsReadOnly ? CellKind.ReadOnly
+        var kind = ParamResolver.IsReadOnly(p) ? CellKind.ReadOnly
             : key.Scope == ParamScope.Type ? CellKind.Type
             : CellKind.Editable;
         if (e.Document.IsLinked) kind = CellKind.Linked;
