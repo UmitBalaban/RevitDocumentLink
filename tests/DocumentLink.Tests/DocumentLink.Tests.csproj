@@ -18,6 +18,7 @@
     <Compile Include="..\..\src\DocumentLink\Core\Models\Models.cs" Link="Linked\Models.cs" />
     <Compile Include="..\..\src\DocumentLink\Core\Excel\*.cs" Link="Linked\Excel\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\DocumentLink\Infrastructure\TextUtil.cs" Link="Linked\TextUtil.cs" />
+    <Compile Include="..\..\src\DocumentLink\Core\ChangeRules.cs" Link="Linked\ChangeRules.cs" />
   </ItemGroup>
 
   <ItemGroup>

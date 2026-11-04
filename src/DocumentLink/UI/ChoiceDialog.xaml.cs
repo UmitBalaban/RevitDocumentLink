@@ -14,7 +14,7 @@ public partial class ChoiceDialog : Window
         ThemeManager.Register(this);
     }
 
-    /// <param name="buttons">Captions; the first one is the primary (accent) button, the last one cancels.</param>
+    /// <param name="buttons">Captions; the first one is the primary (accent) button; "Cancel" / "Close" also answer Esc.</param>
     public static int Ask(Window? owner, string heading, string message, params string[] buttons)
     {
         var dlg = new ChoiceDialog { Owner = owner };
@@ -30,7 +30,7 @@ public partial class ChoiceDialog : Window
                 Style = (Style)dlg.FindResource(i == 0 ? "PbPrimary" : "PbButton"),
                 Margin = new Thickness(6, 0, 0, 0),
                 IsDefault = i == 0,
-                IsCancel = i == buttons.Length - 1,
+                IsCancel = buttons[i] is "Cancel" or "Close",
             };
             b.Click += (_, _) => { dlg._choice = index; dlg.Close(); };
             dlg.Buttons.Children.Add(b);

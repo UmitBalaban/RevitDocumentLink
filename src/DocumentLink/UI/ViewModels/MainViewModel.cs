@@ -103,7 +103,6 @@ public partial class MainViewModel : ObservableObject
         public List<ParamRow> Selected = new();
     }
 
-    private readonly CultureInfo _culture = CultureInfo.InvariantCulture;
     private readonly Dictionary<SourceTab, TabState> _tabStates = new();
     private SourceTab? _categoriesTab;
     private Dictionary<string, ParamInfo> _infoByKey = new();
@@ -877,26 +876,101 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        await Busy("Importing…", async () =>
+        if (IsFileLocked(file))
         {
-            var read = await Task.Run(() => WorkbookReader.Read(file));
-            SettingsStore.AddRecent(file);
-            if (read.Problems.Count > 0)
-                MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "DocumentLink – import", MessageBoxButton.OK, MessageBoxImage.Warning);
-            if (read.Sheets.Count == 0) return;
+            MessageBox.Show($"{Path.GetFileName(file)} is open in Excel. Save and close it, then import again.", "DocumentLink");
+            return;
+        }
 
-            var changes = await RevitTask.RunAsync(app => DiffEngine.Diff(app.ActiveUIDocument.Document, read.Sheets, _culture));
-            if (changes.Count == 0) { MessageBox.Show("No changes found – the model is up to date.", "DocumentLink"); return; }
+        await Busy("Reading workbook…", async () =>
+        {
+            var firstPass = true;
+            while (true) // loops when the user presses Reset values in the Changes window
+            {
+                BusyText = "Reading workbook…";
+                var read = await Task.Run(() => WorkbookReader.Read(file));
+                if (firstPass)
+                {
+                    SettingsStore.AddRecent(file);
+                    if (read.Problems.Count > 0)
+                        MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "DocumentLink – import",
+                            MessageBoxButton.OK, MessageBoxImage.Warning);
+                    if (read.Sheets.Count == 0) return;
+                }
 
-            var vm = new ChangesViewModel(changes);
-            var win = new ChangesWindow { DataContext = vm, Owner = DialogOwner };
-            if (win.ShowDialog() != true) return;
+                // numbers are parsed with the culture the workbook was written with (01 §6.3), not the OS culture
+                var culture = WorkbookCulture(read.Meta);
+                BusyText = "Comparing with the model…";
+                var (changes, docTitle, docGuid) = await RevitTask.RunAsync(app =>
+                {
+                    var doc = app.ActiveUIDocument.Document;
+                    return (DiffEngine.Diff(doc, read.Sheets, culture), doc.Title, doc.ProjectInformation?.UniqueId ?? "");
+                });
 
-            var result = await RevitTask.RunAsync(app => ChangeApplier.Apply(app.ActiveUIDocument.Document, changes, _culture));
-            var msg = $"Updated: {result.Applied}   Failed: {result.Failed}";
-            if (result.Messages.Count > 0) msg += Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, result.Messages.Take(30));
-            MessageBox.Show(msg, "DocumentLink – import result");
+                if (firstPass && read.Meta.TryGetValue("documentGuid", out var guid) && guid.Length > 0 && guid != docGuid)
+                {
+                    read.Meta.TryGetValue("documentTitle", out var fromTitle);
+                    var go = ChoiceDialog.Ask(DialogOwner, "This workbook comes from another model",
+                        $"It was exported from '{fromTitle}', but the active model is '{docTitle}'. " +
+                        "Rows are matched by element UniqueId, so most of them will probably not be found.",
+                        "Continue", "Cancel");
+                    if (go != 0) { Status = "Import cancelled."; return; }
+                }
+                firstPass = false;
+
+                if (changes.Count == 0) { MessageBox.Show("No changes found – the model already matches the workbook.", "DocumentLink"); return; }
+
+                var vm = new ChangesViewModel(changes, $"{Path.GetFileName(file)} → {docTitle}");
+                var win = new ChangesWindow { DataContext = vm, Owner = DialogOwner };
+                var ok = win.ShowDialog() == true;
+                if (vm.ResetRequested) continue;
+                if (!ok) { Status = "Import cancelled – nothing was changed."; return; }
+
+                BusyText = "Updating the model…";
+                var result = await RevitTask.RunAsync(app => ChangeApplier.Apply(app.ActiveUIDocument.Document, changes, culture));
+                Status = $"Import: {result.Applied:N0} updated, {result.Failed:N0} failed.";
+                Log.Info($"Import {file}: applied {result.Applied}, failed {result.Failed}, skipped {result.Skipped}");
+                ShowImportResult(file, changes, result);
+                return;
+            }
         });
+    }
+
+    private static CultureInfo WorkbookCulture(IReadOnlyDictionary<string, string> meta)
+    {
+        try { return meta.TryGetValue("culture", out var c) ? CultureInfo.GetCultureInfo(c) : CultureInfo.InvariantCulture; }
+        catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
+    }
+
+    /// <summary>01 §6.1 step 7: updated / skipped / failed, with Copy report and Export report.</summary>
+    private void ShowImportResult(string file, List<CellChange> changes, ApplyResult result)
+    {
+        var summary = $"{Path.GetFileName(file)}: {result.Applied:N0} updated, {result.Skipped:N0} skipped, {result.Failed:N0} failed";
+        var details = result.Messages.Count == 0 ? "" :
+            Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, result.Messages.Take(12)) +
+            (result.Messages.Count > 12 ? $"{Environment.NewLine}… and {result.Messages.Count - 12} more (see the report)" : "");
+        var heading = result.Failed == 0 ? "Model updated" : "Model updated with problems";
+        var body = $"{result.Applied:N0} updated · {result.Skipped:N0} skipped · {result.Failed:N0} failed.{Environment.NewLine}" +
+                   $"Undo restores everything in one step.{details}";
+
+        var choice = ChoiceDialog.Ask(DialogOwner, heading, body, "Close", "Copy report", "Export report…");
+        if (choice == 1)
+        {
+            Clipboard.SetText(ReportWriter.ToText(changes, summary));
+            Status = "Import report copied to the clipboard.";
+        }
+        else if (choice == 2)
+        {
+            var dlg = new SaveFileDialog
+            {
+                Filter = "Excel workbook (*.xlsx)|*.xlsx",
+                FileName = Path.GetFileNameWithoutExtension(file) + "_import report.xlsx",
+                InitialDirectory = Path.GetDirectoryName(file),
+            };
+            if (dlg.ShowDialog() != true) return;
+            ReportWriter.Write(dlg.FileName, changes, summary);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+        }
     }
 
     [RelayCommand]

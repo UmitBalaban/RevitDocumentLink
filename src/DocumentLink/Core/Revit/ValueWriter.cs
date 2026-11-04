@@ -7,14 +7,19 @@ namespace DocumentLink.Core.Revit;
 /// <summary>Writes an Excel value into a Revit parameter (inside an open Transaction).</summary>
 public static class ValueWriter
 {
-    public static void Write(Element e, ParamKey key, object? value, CultureInfo culture)
+    /// <param name="dryRun">
+    /// true = only convert and validate (names, numbers, types) and throw the same errors Write would; nothing is set.
+    /// Used by DiffEngine so the preview shows ✗ before anything is written.
+    /// </param>
+    public static void Write(Element e, ParamKey key, object? value, CultureInfo culture, bool dryRun = false)
     {
         var doc = e.Document;
 
         if (key.Origin == ParamOrigin.Pseudo)
         {
             if (key.Id != "TYPE") throw new InvalidOperationException("Column is read-only.");
-            ChangeType(e, Text(value, culture));
+            var target = FindType(e, Text(value, culture));
+            if (!dryRun) e.ChangeTypeId(target.Id);
             return;
         }
 
@@ -23,66 +28,96 @@ public static class ValueWriter
 
         var text = Text(value, culture);
         var dataType = p.Definition.GetDataType();
+        var bip = (p.Definition as InternalDefinition)?.BuiltInParameter ?? BuiltInParameter.INVALID;
         bool ok;
 
         switch (p.StorageType)
         {
             case StorageType.String:
-                ok = p.Set(text);
+                if (bip is BuiltInParameter.SYMBOL_NAME_PARAM or BuiltInParameter.ALL_MODEL_TYPE_NAME)
+                    CheckTypeName(p.Element as ElementType, text);
+                ok = dryRun || p.Set(text);
                 break;
 
             case StorageType.Integer:
                 if (dataType == SpecTypeId.Boolean.YesNo)
                 {
-                    var yes = text.Equals("Yes", StringComparison.OrdinalIgnoreCase) || text == "1"
-                              || text.Equals("Evet", StringComparison.OrdinalIgnoreCase) || text.Equals("True", StringComparison.OrdinalIgnoreCase);
-                    ok = p.Set(yes ? 1 : 0);
+                    var yes = YesNo(text);
+                    ok = dryRun || p.Set(yes ? 1 : 0);
                 }
-                else if ((p.Definition as InternalDefinition)?.BuiltInParameter == BuiltInParameter.ELEM_PARTITION_PARAM)
-                    ok = p.Set(RevitNames.ResolveWorkset(doc, text));
+                else if (bip == BuiltInParameter.ELEM_PARTITION_PARAM)
+                {
+                    var ws = RevitNames.ResolveWorkset(doc, text);
+                    ok = dryRun || p.Set(ws);
+                }
                 else if (dataType == SpecTypeId.Int.Integer || value is double or long)
-                    ok = p.Set(Convert.ToInt32(Number(value, text, culture)));
+                {
+                    var i = Convert.ToInt32(Number(value, text, culture));
+                    ok = dryRun || p.Set(i);
+                }
                 else
-                    ok = p.SetValueString(text); // enum label, e.g. "Finish Face: Exterior"
+                    ok = dryRun || p.SetValueString(text); // enum label, e.g. "Finish Face: Exterior" — validated by Revit only
                 break;
 
             case StorageType.Double:
                 if (string.IsNullOrWhiteSpace(text)) throw new InvalidOperationException("Empty value skipped for numeric parameter.");
                 var measurable = dataType is not null && !dataType.Empty() && UnitUtils.IsMeasurableSpec(dataType);
-                if (value is not double && measurable && UnitFormatUtils.TryParse(doc.GetUnits(), dataType!, text, out double parsedInternal))
+                double internalValue;
+                if (value is not double && measurable && UnitFormatUtils.TryParse(doc.GetUnits(), dataType!, text, out double parsed))
+                    internalValue = parsed; // text with unit suffix, e.g. "1250 mm"
+                else
                 {
-                    ok = p.Set(parsedInternal); // text with unit suffix, e.g. "1250 mm"
-                    break;
+                    internalValue = Number(value, text, culture);
+                    if (measurable)
+                        internalValue = UnitUtils.ConvertToInternalUnits(internalValue, doc.GetUnits().GetFormatOptions(dataType!).GetUnitTypeId());
                 }
-                var d = Number(value, text, culture);
-                if (measurable)
-                    d = UnitUtils.ConvertToInternalUnits(d, doc.GetUnits().GetFormatOptions(dataType!).GetUnitTypeId());
-                ok = p.Set(d);
+                ok = dryRun || p.Set(internalValue);
                 break;
 
             case StorageType.ElementId:
-                ok = p.Set(ResolveId(doc, p, text));
+                if (bip is BuiltInParameter.PHASE_CREATED && string.IsNullOrWhiteSpace(text))
+                    throw new InvalidOperationException("Phase Created can't be empty. Choose a phase from the dropdown.");
+                var id = RevitNames.Resolve(doc, p, text);
+                ok = dryRun || p.Set(id);
                 break;
 
             default:
-                ok = p.SetValueString(text);
+                ok = dryRun || p.SetValueString(text);
                 break;
         }
 
         if (!ok) throw new InvalidOperationException($"Revit rejected value '{text}'.");
     }
 
-    private static void ChangeType(Element e, string typeName)
+    private static ElementType FindType(Element e, string typeName)
     {
         var current = ParamResolver.GetType(e) as ElementType ?? throw new InvalidOperationException("Element has no type.");
-        var candidates = e.GetValidTypes();
-        var target = candidates.Select(id => e.Document.GetElement(id)).OfType<ElementType>()
+        return e.GetValidTypes().Select(id => e.Document.GetElement(id)).OfType<ElementType>()
             .FirstOrDefault(t => t.FamilyName == current.FamilyName && t.Name == typeName)
             ?? throw new InvalidOperationException($"Type '{typeName}' not found in family '{current.FamilyName}'.");
-        e.ChangeTypeId(target.Id);
     }
 
-    private static ElementId ResolveId(Document doc, Parameter p, string name) => RevitNames.Resolve(doc, p, name);
+    /// <summary>Renaming a type: the new name must be free within its family (system families: within the category).</summary>
+    private static void CheckTypeName(ElementType? type, string name)
+    {
+        if (type is null) return;
+        if (string.IsNullOrWhiteSpace(name)) throw new InvalidOperationException("Type Name can't be empty.");
+        if (name == type.Name) return;
+        var clash = new FilteredElementCollector(type.Document).WhereElementIsElementType()
+            .OfCategoryId(type.Category?.Id ?? ElementId.InvalidElementId)
+            .Cast<ElementType>()
+            .Any(t => t.Id != type.Id && t.FamilyName == type.FamilyName && t.Name == name);
+        if (clash) throw new InvalidOperationException($"A type named '{name}' already exists in '{type.FamilyName}'.");
+    }
+
+    private static bool YesNo(string text)
+    {
+        if (text.Equals("Yes", StringComparison.OrdinalIgnoreCase) || text == "1"
+            || text.Equals("True", StringComparison.OrdinalIgnoreCase) || text.Equals("Evet", StringComparison.OrdinalIgnoreCase)) return true;
+        if (text.Equals("No", StringComparison.OrdinalIgnoreCase) || text == "0" || text.Length == 0
+            || text.Equals("False", StringComparison.OrdinalIgnoreCase) || text.Equals("Hayır", StringComparison.OrdinalIgnoreCase)) return false;
+        throw new InvalidOperationException($"'{text}' is not Yes or No.");
+    }
 
     private static string Text(object? v, CultureInfo c) => v switch
     {

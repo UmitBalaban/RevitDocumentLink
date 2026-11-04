@@ -106,8 +106,18 @@ public sealed class SheetData
 
 public enum ChangeStatus { WillApply, Warning, Error }
 
-public sealed class CellChange
+public sealed class CellChange : System.ComponentModel.INotifyPropertyChanged
 {
+    private ChangeStatus _status;
+    private string _reason = "";
+    private bool _isSelected = true;
+
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    private void Changed(params string[] names)
+    {
+        foreach (var n in names) PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
+    }
+
     public required string Sheet { get; init; }
     public required string UniqueId { get; init; }
     public long ElementId { get; init; }
@@ -118,11 +128,23 @@ public sealed class CellChange
     public string OldValue { get; init; } = "";
     public string NewValue { get; init; } = "";
     public object? RawNewValue { get; init; }
-    public ChangeStatus Status { get; set; }
-    public string Reason { get; set; } = "";
-    public bool IsSelected { get; set; } = true;
+    public ChangeStatus Status { get => _status; set { _status = value; Changed(nameof(Status), nameof(StatusText), nameof(CanSelect)); } }
+    public string Reason { get => _reason; set { _reason = value; Changed(nameof(Reason), nameof(StatusText)); } }
+    public bool IsSelected { get => _isSelected; set { if (_isSelected == value) return; _isSelected = value; Changed(nameof(IsSelected)); } }
+    /// <summary>✗ changes can't be ticked.</summary>
+    public bool CanSelect => Status != ChangeStatus.Error;
     /// <summary>For type parameters: the element type id the change is applied to.</summary>
     public long TargetTypeId { get; init; }
+    /// <summary>Kind of the target cell (colours the Parameter column like the picker).</summary>
+    public CellKind Kind { get; init; }
+    /// <summary>Type changes: number of rows (elements) of that type in the workbook.</summary>
+    public int ElementCount { get; set; } = 1;
+    public string StatusText => Status switch
+    {
+        ChangeStatus.WillApply => string.IsNullOrEmpty(Reason) ? "✓ Will apply" : $"✓ {Reason}",
+        ChangeStatus.Warning => $"⚠ {Reason}",
+        _ => $"✗ {Reason}",
+    };
 }
 
 public sealed class ExportRequest
