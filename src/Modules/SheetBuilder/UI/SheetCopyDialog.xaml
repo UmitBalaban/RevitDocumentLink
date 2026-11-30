@@ -18,9 +18,14 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <TextBlock x:Name="TemplateLabel" Text="Template sheet" VerticalAlignment="Center"/>
-            <ComboBox x:Name="TemplateBox" Grid.Column="1" Margin="0,3" IsEditable="True" IsTextSearchEnabled="True" StaysOpenOnEdit="True"
-                      ToolTip="Type to search by number or name"/>
+            <TextBlock x:Name="TemplateLabel" Text="Template sheet" VerticalAlignment="Top" Margin="0,6,0,0"/>
+            <StackPanel x:Name="TemplatePanel" Grid.Column="1" Margin="0,3">
+                <TextBox x:Name="TemplateSearch" Style="{StaticResource PbSearch}" Tag="Search number or name" TextChanged="TemplateSearch_TextChanged"/>
+                <Border BorderBrush="{DynamicResource Border}" BorderThickness="1" Margin="0,4,0,0">
+                    <ListBox x:Name="TemplateList" Style="{StaticResource PbList}" Height="170"/>
+                </Border>
+                <TextBlock x:Name="TemplateChosen" Style="{StaticResource Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
             <TextBlock Grid.Row="1" Text="Number of sheets" VerticalAlignment="Center"/>
             <TextBox x:Name="CountBox" Grid.Row="1" Grid.Column="1" Margin="0,3" Width="80" HorizontalAlignment="Left" Text="1" Padding="4,3"
                      Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Border}"/>

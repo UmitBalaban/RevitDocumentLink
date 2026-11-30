@@ -1,16 +1,16 @@
-<Project>
+﻿<Project>
   <!--
     Shared by every project under src/. One build per Revit version:
-      -p:RevitVersion=2023|2024 → net48 ; 2025|2026 → net8.0-windows (default 2025)
+      -p:RevitVersion=2023|2024 â†’ net48 ; 2025|2026 â†’ net8.0-windows (default 2025)
     Separate obj/bin folders per version so net48 and net8 builds don't clash (must be set before the SDK loads).
-    Version symbols: REVIT2023 … REVIT2026, plus REVIT2024_OR_GREATER / REVIT2025_OR_GREATER.
+    Version symbols: REVIT2023 â€¦ REVIT2026, plus REVIT2024_OR_GREATER / REVIT2025_OR_GREATER.
   -->
   <PropertyGroup>
     <RevitVersion Condition="'$(RevitVersion)' == ''">2025</RevitVersion>
     <BaseIntermediateOutputPath>obj\R$(RevitVersion)\</BaseIntermediateOutputPath>
     <TargetFramework Condition="'$(RevitVersion)' == '2023' Or '$(RevitVersion)' == '2024'">net48</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net8.0-windows</TargetFramework>
-    <Version>0.18.0</Version>
+    <Version>0.18.1</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

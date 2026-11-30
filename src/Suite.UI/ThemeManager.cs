@@ -32,6 +32,7 @@ public static class ThemeManager
     public static void Register(Window window)
     {
         Apply(window, IsDark);
+        WindowFit.Register(window); // every window registers here, so sizing to the screen is applied once for all
         Windows.Add(window);
         window.Closed += (_, _) => Windows.Remove(window);
     }

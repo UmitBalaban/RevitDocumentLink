@@ -60,6 +60,13 @@ public class SheetUiTests
     {
         var w = new DocumentLink.SheetBuilder.UI.SheetWindow();
         Assert.That(w.Title, Does.Contain("Sheets"));
+        // Sized to the screen when shown (WindowFit): 85 % of the work area, or its minimum size, never larger than the screen.
+        w.ShowActivated = false;
+        w.Show();
+        var work = System.Windows.SystemParameters.WorkArea;
+        Assert.That(w.Width, Is.EqualTo(Math.Max(w.MinWidth, Math.Round(work.Width * DocumentLink.UI.WindowFit.Share))).Within(1), "width fits the screen");
+        Assert.That(w.Height, Is.LessThanOrEqualTo(work.Height + 1), "height fits the screen");
+        Assert.That(w.Left, Is.GreaterThanOrEqualTo(work.Left - 1), "on screen");
         w.Close();
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         var tbs = new List<DocumentLink.Core.Models.LabeledId> { new("-1", "<None>"), new("5", "A1 : A1") };
@@ -67,6 +74,8 @@ public class SheetUiTests
         foreach (var mode in Enum.GetValues(typeof(DocumentLink.SheetBuilder.UI.SheetCopyDialog.Mode)))
         {
             var d = (System.Windows.Window)typeof(DocumentLink.SheetBuilder.UI.SheetCopyDialog).GetConstructors(flags)[0].Invoke(new object?[] { mode, sheets, tbs, sheets[0] });
+            if (mode.ToString() == "FromTemplate")
+                Assert.That(((System.Windows.Controls.TextBlock)d.FindName("TemplateChosen")).Text, Does.Contain("A-101 - Plan"), "the picked template is shown");
             d.Close();
         }
         var c = (System.Windows.Window)typeof(DocumentLink.UI.CheckListDialog).GetConstructors(flags)[0].Invoke(new object[] { new[] { "Drawn By", "Checked By" }, new List<string> { "Drawn By" } });

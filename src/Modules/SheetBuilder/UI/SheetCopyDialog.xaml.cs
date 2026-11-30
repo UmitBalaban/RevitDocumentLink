@@ -24,8 +24,10 @@ public partial class SheetCopyDialog : Window
         ThemeManager.Register(this);
         _mode = mode;
         _sheets = sheets;
-        TemplateBox.ItemsSource = sheets.Select(Label).ToList();
-        if (preselect is not null) TemplateBox.SelectedItem = Label(preselect);
+        TemplateList.ItemsSource = sheets.Select(Label).ToList();
+        TemplateList.SelectionChanged += (_, _) => { if (TemplateList.SelectedItem is string s) { _chosen = s; TemplateChosen.Text = "Template: " + s; } };
+        if (preselect is not null) TemplateList.SelectedItem = Label(preselect);
+        if (TemplateList.SelectedItem is not null) TemplateList.ScrollIntoView(TemplateList.SelectedItem);
         var tbs = mode == Mode.Empty ? titleBlocks.ToList() : new[] { SameAsSource }.Concat(titleBlocks).ToList();
         TitleBlockBox.ItemsSource = tbs;
         TitleBlockBox.SelectedIndex = mode == Mode.Empty && tbs.Count > 1 ? 1 : 0;
@@ -35,12 +37,23 @@ public partial class SheetCopyDialog : Window
         SchedulesBox.IsChecked = _last.KeepSchedules;
         TitleValuesBox.IsChecked = _last.CopyTitleBlockValues;
         RevisionsBox.IsChecked = _last.CopyRevisions;
-        if (mode != Mode.FromTemplate) { TemplateLabel.Visibility = Visibility.Collapsed; TemplateBox.Visibility = Visibility.Collapsed; }
+        if (mode != Mode.FromTemplate) { TemplateLabel.Visibility = Visibility.Collapsed; TemplatePanel.Visibility = Visibility.Collapsed; }
         if (mode == Mode.Empty) { ViewsLabel.Visibility = Visibility.Collapsed; ViewsBox.Visibility = Visibility.Collapsed; Options.Visibility = Visibility.Collapsed; }
-        Loaded += (_, _) => (mode == Mode.FromTemplate ? (UIElement)TemplateBox : CountBox).Focus();
+        Loaded += (_, _) => (mode == Mode.FromTemplate ? (UIElement)TemplateSearch : CountBox).Focus();
     }
 
     private static string Label(SheetInfo s) => $"{s.Number} - {s.Name}";
+
+    /// <summary>The picked template stays chosen while the search filters the list.</summary>
+    private string? _chosen;
+
+    private void TemplateSearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        var q = TemplateSearch.Text.Trim();
+        TemplateList.ItemsSource = _sheets.Select(Label).Where(l => q.Length == 0 || l.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+        if (_chosen is not null) TemplateList.SelectedItem = _chosen;
+        if (TemplateList.SelectedItem is null && TemplateList.Items.Count == 1) TemplateList.SelectedIndex = 0;
+    }
 
     /// <param name="sheets">Sheets to pick the template from (FromTemplate only).</param>
     public static SheetCopyRequest? Ask(Window? owner, Mode mode, string heading, IReadOnlyList<SheetInfo> sheets, IReadOnlyList<LabeledId> titleBlocks, SheetInfo? preselect = null)
@@ -58,8 +71,7 @@ public partial class SheetCopyDialog : Window
         long source = -1;
         if (_mode == Mode.FromTemplate)
         {
-            var text = TemplateBox.Text?.Trim() ?? "";
-            var hit = _sheets.FirstOrDefault(s => Label(s) == text) ?? _sheets.FirstOrDefault(s => s.Number == text);
+            var hit = _sheets.FirstOrDefault(s => Label(s) == _chosen);
             if (hit is null) error = "Pick the template sheet from the list.";
             else source = hit.Id;
         }
