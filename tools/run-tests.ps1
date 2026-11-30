@@ -69,8 +69,14 @@ if (-not $SkipRevit) {
         foreach ($v in $Versions) {
             Write-Host "=== L2 Revit $v ===" -ForegroundColor Cyan
             $dir = Join-Path $results "R$v"
+            # Tests append TIMING lines here (the adapter does not put test output into the .trx).
+            $timingFile = Join-Path $env:LOCALAPPDATA "DocumentLink\TestTimings\R$v.txt"
+            Remove-Item $timingFile -ErrorAction SilentlyContinue
             dotnet test $revitProj -c Release -p:RevitVersion=$v --logger "trx" --results-directory $dir @filterArg
             Add-TrxResults $dir "R$v"
+            if (Test-Path $timingFile) {
+                foreach ($line in (Get-Content $timingFile)) { if ($line -match "^TIMING ") { $timings.Add("R$v $line") } }
+            }
         }
     } else { Write-Warning "Revit test project not found yet ($revitProj) - create it in milestone T0." }
 }
