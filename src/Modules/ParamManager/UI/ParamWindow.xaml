@@ -61,7 +61,7 @@
             </Border>
 
             <!-- ===== Bottom bar ===== -->
-            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
+            <Border DockPanel.Dock="Bottom" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Style="{StaticResource PbGhost}" Content="Revert edits" Command="{Binding RevertEditsCommand}" Margin="0,0,6,0"
@@ -78,7 +78,7 @@
             </Border>
 
             <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Background="Transparent" Padding="0" Margin="12,8,12,0">
-            <TabItem Header="Parameters" Style="{StaticResource SourceTab}">
+            <TabItem x:Name="ProjectTab" Header="Parameters" Style="{StaticResource SourceTab}" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}">
             <Grid Margin="0,12,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="560"/>
@@ -215,6 +215,133 @@
             </Grid>
             </TabItem>
 
+            <!-- ===== Family document: Family Parameters (docs/suite/30 cl. 5) ===== -->
+            <TabItem x:Name="FamilyTab" Header="Family Parameters" Style="{StaticResource SourceTab}" Visibility="{Binding IsFamily, Converter={StaticResource BoolToVis}}">
+                <Border Style="{StaticResource Panel}" Margin="0,12,0,12" DataContext="{Binding FamilyDoc}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PbButton}" Content="Add" Command="{Binding AddCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Duplicate" Command="{Binding DuplicateCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Rename…" Command="{Binding RenameCommand}" Margin="0,0,12,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="To shared" Command="{Binding ToSharedCommand}" Margin="0,0,4,0"
+                                            ToolTip="Convert the selected family parameters to shared parameters (definition from the shared file in the title bar, created there when missing)"/>
+                                    <Button Style="{StaticResource PbButton}" Content="To family" Command="{Binding ToFamilyCommand}" Margin="0,0,12,0"
+                                            ToolTip="Convert the selected shared parameters to family parameters (same name)"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Import Excel…" Command="{Binding ImportExcelCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Export Excel…" Command="{Binding ExportExcelCommand}" ToolTip="Description column = formula"/>
+                                </StackPanel>
+                                <TextBox Style="{StaticResource PbSearch}" Tag="Search name, formula" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"/>
+                            </DockPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PbGhost}" Content="Revert edits" Command="{Binding RevertEditsCommand}" Margin="0,0,8,0"/>
+                                    <Button Style="{StaticResource PbPrimary}" Command="{Binding ApplyCommand}" ToolTip="All changes in one Revit Undo step">
+                                        <TextBlock><Run Text="Apply"/><Run Text=" ("/><Run Text="{Binding PendingCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Border>
+                        <DataGrid x:Name="FamGrid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource ParamRowStyle}" SelectionMode="Extended"
+                                  SelectionChanged="FamGrid_SelectionChanged" FrozenColumnCount="2">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="190"/>
+                                <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="110" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="Data type" Width="150" SortMemberPath="DataType">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.Lookups.DataTypes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding DataType, UpdateSourceTrigger=PropertyChanged}"
+                                                      IsEnabled="{Binding IsNew}" BorderThickness="0" Background="Transparent"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Group (Properties)" Width="150" SortMemberPath="Group">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.Lookups.Groups, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding Group, UpdateSourceTrigger=PropertyChanged}"
+                                                      BorderThickness="0" Background="Transparent"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Instance" Width="70" SortMemberPath="IsInstance">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding IsInstance, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Formula" Binding="{Binding Formula, UpdateSourceTrigger=PropertyChanged}" Width="220"/>
+                                <DataGridTextColumn Header="Value (current type)" Binding="{Binding Value}" Width="150" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="*" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+            </TabItem>
+
+            <!-- ===== Family document: Nested (associate host parameters) ===== -->
+            <TabItem Header="Nested" Style="{StaticResource SourceTab}" Visibility="{Binding IsFamily, Converter={StaticResource BoolToVis}}">
+                <Grid Margin="0,12,0,12" DataContext="{Binding FamilyDoc}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="300" MinWidth="200"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource Panel}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}"><TextBlock Text="Nested families (family : type)"/></Border>
+                            <ListBox ItemsSource="{Binding NestedItems}" SelectedItem="{Binding Nested}" Style="{StaticResource PbList}">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat=×{0}}" Style="{StaticResource Muted}" Margin="6,0,0,0"/>
+                                            <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Family, Mode=OneWay}"/><Run Text=" : "/><Run Text="{Binding Type, Mode=OneWay}"/></TextBlock>
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </DockPanel>
+                    </Border>
+                    <Border Grid.Column="2" Style="{StaticResource Panel}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}"><TextBlock Text="{Binding NestedStatus}" TextWrapping="Wrap"/></Border>
+                            <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Style="{StaticResource PbGhost}" Content="Use same name" Command="{Binding SameNameHostCommand}"
+                                            CommandParameter="{Binding SelectedItems, ElementName=NestedGrid}" Margin="0,0,8,0"
+                                            ToolTip="Host parameter = nested parameter name for the selected rows (created on Apply when missing)"/>
+                                    <Button Style="{StaticResource PbPrimary}" Content="Apply associations" Command="{Binding ApplyNestedCommand}"
+                                            ToolTip="Associate / create &amp; associate / remove (empty) for all instances of this nested type"/>
+                                </StackPanel>
+                            </Border>
+                            <DataGrid x:Name="NestedGrid" ItemsSource="{Binding NestedRows}" SelectionMode="Extended">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Nested parameter" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="80" IsReadOnly="True"/>
+                                    <DataGridTemplateColumn Header="Associated with (host parameter – type a new name to create it)" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ComboBox IsEditable="True" Text="{Binding Host, UpdateSourceTrigger=PropertyChanged}"
+                                                          ItemsSource="{Binding DataContext.FamilyDoc.HostNames, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                          BorderThickness="0" Background="Transparent"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
             <!-- ===== Shared File Editor (docs/suite/30 cl. 4) ===== -->
             <TabItem Header="Shared File" Style="{StaticResource SourceTab}">
                 <Border Style="{StaticResource Panel}" Margin="0,12,0,12" DataContext="{Binding SharedFileEditor}">
@@ -280,7 +407,7 @@
             </TabItem>
 
             <!-- ===== Transfer (docs/suite/30 cl. 3) ===== -->
-            <TabItem x:Name="TransferTab" Header="Transfer" Style="{StaticResource SourceTab}">
+            <TabItem x:Name="TransferTab" Header="Transfer" Style="{StaticResource SourceTab}" Visibility="{Binding IsProject, Converter={StaticResource BoolToVis}}">
                 <DockPanel Margin="0,12,0,12" DataContext="{Binding Transfer}">
                     <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10,8">
                         <DockPanel>

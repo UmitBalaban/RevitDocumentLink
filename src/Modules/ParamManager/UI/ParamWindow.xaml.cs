@@ -28,6 +28,11 @@ public partial class ParamWindow : Window
         Loaded += async (_, _) => await _vm.LoadAsync();
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
         InputBindings.Add(new KeyBinding(_vm.AddCommand, Key.N, ModifierKeys.Control));
+        _vm.PropertyChanged += (_, e) =>
+        {
+            // A family document shows Family Parameters / Nested / Shared File; open on the first of them.
+            if (e.PropertyName == nameof(ParamViewModel.IsFamily) && _vm.IsFamily) Tabs.SelectedItem = FamilyTab;
+        };
         Tabs.SelectionChanged += (_, e) =>
         {
             // Families are listed the first time the Transfer tab is opened (not at start).
@@ -38,6 +43,9 @@ public partial class ParamWindow : Window
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         _vm.SetSelection(Grid.SelectedItems.OfType<ParamRow>());
+
+    private void FamGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        _vm.FamilyDoc.SetSelection(FamGrid.SelectedItems.OfType<FamRow>());
 
     private void SpGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         _vm.SharedFileEditor.SetSelection(SpGrid.SelectedItems.OfType<SpRow>());
@@ -58,7 +66,7 @@ public partial class ParamWindow : Window
             MessageBox.Show(this, "A transfer is running. Press Cancel and wait for the current family to finish.", "DocumentLink");
             return;
         }
-        var pending = _vm.PendingCount + _vm.SharedFileEditor.PendingCount;
+        var pending = _vm.PendingCount + _vm.SharedFileEditor.PendingCount + _vm.FamilyDoc.PendingCount;
         if (pending > 0 &&
             MessageBox.Show(this, $"{pending} staged changes are not applied / saved. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)

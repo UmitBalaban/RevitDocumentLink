@@ -22,11 +22,6 @@ public class OpenParamWindowCommand : IExternalCommand
                 TaskDialog.Show("DocumentLink", "Open a project first.");
                 return Result.Cancelled;
             }
-            if (doc.IsFamilyDocument)
-            {
-                TaskDialog.Show("DocumentLink", "Family documents are supported in a later version of the Parameters module. Open a project.");
-                return Result.Cancelled;
-            }
 
             if (_window is { IsLoaded: true })
             {

@@ -21,7 +21,7 @@ public sealed class ParamManagerModule : IModule
             typeof(OpenParamWindowCommand).Assembly.Location,
             typeof(OpenParamWindowCommand).FullName)
         {
-            ToolTip = "Create shared parameters in bulk, bind them to categories, import / export them with Excel.",
+            ToolTip = "Projects: create and bind shared parameters in bulk, edit the shared parameter file, copy parameters into families. Families: edit family parameters, associate nested parameters.",
             LongDescription = $"{AddinInfo.ProductName} {AddinInfo.Version} (Revit {AddinInfo.RevitVersion})",
         };
         _button = (PushButton)panel.AddItem(data);

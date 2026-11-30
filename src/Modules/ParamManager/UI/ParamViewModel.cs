@@ -138,6 +138,7 @@ public sealed partial class ParamViewModel : ObservableObject
     /// <summary>Adds definitions from the shared file as new rows (same GUID) unless a row with that GUID / name exists. Returns the count.</summary>
     public int StageFromSharedFile(IEnumerable<ParamDef> defs)
     {
+        if (IsFamily) return FamilyDoc.StageShared(defs);
         var n = 0;
         foreach (var d in defs)
         {
@@ -150,8 +151,17 @@ public sealed partial class ParamViewModel : ObservableObject
         return n;
     }
 
+    /// <summary>Family Parameters + Nested tabs (family documents).</summary>
+    public FamilyDocViewModel FamilyDoc { get; }
+
+    /// <summary>True when the window was opened in a family document: family tabs instead of project tabs.</summary>
+    [ObservableProperty] private bool _isFamily;
+    public bool IsProject => !IsFamily;
+    partial void OnIsFamilyChanged(bool value) => OnPropertyChanged(nameof(IsProject));
+
     public ParamViewModel()
     {
+        FamilyDoc = new FamilyDocViewModel(this);
         SharedFileEditor = new SharedFileViewModel(this);
         Transfer = new TransferViewModel(this);
         RowsView = CollectionViewSource.GetDefaultView(Rows);
@@ -186,14 +196,23 @@ public sealed partial class ParamViewModel : ObservableObject
     {
         await Busy("Reading parameters…", async () =>
         {
-            var (lookups, existing, file) = await RevitTask.RunAsync(app =>
+            var (lookups, existing, file, isFamily) = await RevitTask.RunAsync(app =>
             {
                 var doc = app.ActiveUIDocument.Document;
-                return (ParameterService.Lookups(doc), ParameterService.ReadExisting(doc), app.Application.SharedParametersFilename ?? "");
+                var family = doc.IsFamilyDocument;
+                return (ParameterService.Lookups(doc), family ? new List<(long, ParamDef)>() : ParameterService.ReadExisting(doc),
+                    app.Application.SharedParametersFilename ?? "", family);
             });
             Lookups = lookups;
             ParamRow.CategoryLabels = lookups.Categories.ToDictionary(c => c.Id, c => c.Label);
             if (SharedFile.Length == 0) SharedFile = file;
+            IsFamily = isFamily;
+            if (isFamily)
+            {
+                await FamilyDoc.LoadAsync();
+                Status = FamilyDoc.Status;
+                return;
+            }
 
             CategoryNodes.Clear();
             foreach (var c in lookups.Categories)
