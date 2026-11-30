@@ -1,0 +1,50 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using DocumentLink.Infrastructure;
+using DocumentLink.UI;
+
+namespace DocumentLink.ViewManager.UI;
+
+public partial class ViewWindow : Window
+{
+    private readonly ViewsViewModel _vm = new();
+
+    public ViewWindow()
+    {
+        InitializeComponent();
+        ThemeManager.Register(this);
+        Title = $"DocumentLink {AddinInfo.Version} – Views (Revit {AddinInfo.RevitVersion})";
+        TitleText.Text = $"Views · {AddinInfo.Version}";
+        _vm.Owner = () => this;
+        DataContext = _vm;
+        Loaded += async (_, _) => await _vm.LoadAsync();
+        StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
+    }
+
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SetSelection(Grid.SelectedItems.OfType<ViewRow>());
+
+    /// <summary>Double-click on the row header area / read-only cells opens the view.</summary>
+    private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is FrameworkElement { DataContext: ViewRow } fe && fe is TextBlock) _vm.OpenViewCommand.Execute(null);
+    }
+
+    private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2) Maximize_Click(sender, e);
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+    private void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_Click(object sender, RoutedEventArgs e)
+    {
+        if (_vm.PendingCount > 0 &&
+            MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
+            return;
+        Close();
+    }
+}

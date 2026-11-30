@@ -10,7 +10,7 @@ public class App : IExternalApplication
     public const string TabName = AddinInfo.ProductName;
 
     /// <summary>All modules, in ribbon order. Later modules (Parameters, Views, Sheets, Families) are added here.</summary>
-    private static readonly IModule[] Modules = { new ExcelSyncModule(), new ParamManager.ParamManagerModule() };
+    private static readonly IModule[] Modules = { new ExcelSyncModule(), new ParamManager.ParamManagerModule(), new ViewManager.ViewManagerModule() };
 
     public Result OnStartup(UIControlledApplication application)
     {

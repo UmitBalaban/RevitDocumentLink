@@ -26,3 +26,18 @@ public class UiTests
         r.Close();
     }
 }
+
+public class ViewUiTests
+{
+    [Test]
+    public void Views_Window_And_NameBuilder_BuildFromXaml()
+    {
+        var w = new DocumentLink.ViewManager.UI.ViewWindow();
+        Assert.That(w.Title, Does.Contain("Views"));
+        w.Close();
+        var ctor = typeof(DocumentLink.UI.NameBuilderDialog).GetConstructors(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)[0];
+        Func<int, Func<string, string?>> row = _ => f => f;
+        var d = (System.Windows.Window)ctor.Invoke(new object?[] { "Build", new[] { "Name", "Level" }, 3, row, null });
+        d.Close();
+    }
+}

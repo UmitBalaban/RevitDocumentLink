@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\Revit.props" />
+  <PropertyGroup>
+    <RootNamespace>DocumentLink</RootNamespace>
+    <AssemblyName>DocumentLink.ViewManager</AssemblyName>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.3.2" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Resources\Icons\*.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Suite.Core\Suite.Core.csproj" />
+    <ProjectReference Include="..\..\Suite.Revit\Suite.Revit.csproj" />
+    <ProjectReference Include="..\..\Suite.UI\Suite.UI.csproj" />
+  </ItemGroup>
+</Project>
