@@ -10,7 +10,8 @@ Revit **2023–2026** add-in (C# 12, WPF; .NET Framework 4.8 for 2023/2024, .NET
 - **End of every milestone:** commit code + test reports and `git push`, then stop.
 
 ## Commands (run on Windows)
-- Build one version: `dotnet build src/DocumentLink/DocumentLink.csproj -c Release -p:RevitVersion=2025` (2023 | 2024 | 2025 | 2026; default 2025). Deploys to `%AppData%\Autodesk\Revit\Addins\<ver>\`.
+- Build one version: `dotnet build src/Suite.App/Suite.App.csproj -c Release -p:RevitVersion=2025` (2023 | 2024 | 2025 | 2026; default 2025). Deploys to `%AppData%\Autodesk\Revit\Addins\<ver>\`.
+- Layout (S0, 0.7.0): `Suite.Core` (DocumentLink.Core.dll, no Revit), `Suite.Revit` (DocumentLink.Revit.dll: Infrastructure, Parameters, Collectors, Transactions, `IModule`, `RibbonUtil`, `AddinInfo`), `Suite.UI` (DocumentLink.UI.dll: theme, ThemeManager, ChoiceDialog), `Modules/ExcelSync` (DocumentLink.ExcelSync.dll), `Suite.App` (DocumentLink.dll + DocumentLink.addin, builds and deploys everything). Namespaces kept as before (`DocumentLink.*`). Shared build settings + `<Version>` in `src/Directory.Build.props`; Revit API refs in `src/Revit.props`.
 - Build all four: `./build-all.ps1` (add `-NoDeploy` while Revit is open). **Every milestone must build for all four versions.**
 - Build without deploying (e.g. while Revit is running and DLLs are locked): add `-p:DeployToRevit=false`
 - Tests (from T0 on): `./tools/run-tests.ps1 [-Versions 2023,2024,2025,2026] [-Filter X] [-Push]` — L1 unit tests + L2 tests inside Revit (Revit must be closed; it opens and closes by itself). Report goes to `test-reports/auto/`. See `docs/suite/80_AUTOMATED_TESTING.md`.

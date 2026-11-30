@@ -1,0 +1,7 @@
+<Project>
+  <!-- Imported by every project that touches Autodesk.Revit.*. Compile-time only: Revit ships the DLLs. -->
+  <ItemGroup>
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPI" Version="$(RevitVersion).*" ExcludeAssets="runtime" />
+    <PackageReference Include="Nice3point.Revit.Api.RevitAPIUI" Version="$(RevitVersion).*" ExcludeAssets="runtime" />
+  </ItemGroup>
+</Project>

@@ -7,8 +7,8 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <!-- Index 0 is swapped between Colors.Light / Colors.Dark by ThemeManager -->
-                <ResourceDictionary Source="/DocumentLink;component/UI/Theme/Colors.Light.xaml"/>
-                <ResourceDictionary Source="/DocumentLink;component/UI/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>

@@ -23,9 +23,9 @@ Bu paket, DiRoots SheetLink'in **çalışma şeklini** (işlevsel davranışın�
 ## Hızlı başlangıç (Revit olan Windows makinede)
 
 1. Visual Studio 2022 (17.8+) veya `dotnet` SDK 8 kurulu olsun.
-2. `src/DocumentLink.sln` dosyasını açın, **Release | x64** derleyin.
+2. `src/Suite.sln` dosyasını açın, **Release | x64** derleyin.
    - Revit API referansları NuGet'ten (`Nice3point.Revit.Api.*`) gelir, Revit kurulu klasöre referans gerekmez.
-   - Varsayılan hedef Revit 2025. Tek sürüm: `dotnet build src/DocumentLink/DocumentLink.csproj -c Release -p:RevitVersion=2023` (2023/2024/2025/2026). Hepsi birden: `./build-all.ps1`
+   - Varsayılan hedef Revit 2025. Tek sürüm: `dotnet build src/Suite.App/Suite.App.csproj -c Release -p:RevitVersion=2023` (2023/2024/2025/2026). Hepsi birden: `./build-all.ps1`
 3. Derleme sonunda `DocumentLink.addin` ve DLL'ler `%AppData%\Autodesk\Revit\Addins\<sürüm>\` altına otomatik kopyalanır (csproj içindeki `DeployToRevit` hedefi). İstemezseniz `-p:DeployToRevit=false`.
 4. Revit'i açın → **Add-Ins** sekmesi → **DocumentLink** paneli → **Excel Sync** butonu.
 

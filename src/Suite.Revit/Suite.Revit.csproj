@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\Revit.props" />
+  <PropertyGroup>
+    <RootNamespace>DocumentLink</RootNamespace>
+    <AssemblyName>DocumentLink.Revit</AssemblyName>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Suite.Core\Suite.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -66,7 +66,7 @@ You are implementing **DocumentLink**, a Revit **2023–2026** add-in (English U
 Panel tab (01 §10.9), Embedded preview/editor tab, room creation from Excel, Google Sheets, Revit 2022–2024 multi-targeting, signing & installer (WiX or Inno Setup).
 
 ## Testing without Revit
-`Core/Excel` and `DiffEngine` must be unit-testable without Revit: add `tests/DocumentLink.Tests` (xUnit) in M2/M3 that round-trips a `SheetData` through `WorkbookWriter`/`WorkbookReader` and checks the tamper hash logic.
+`Core/Excel` and `DiffEngine` must be unit-testable without Revit: add `tests/Suite.Core.Tests` (xUnit) in M2/M3 that round-trips a `SheetData` through `WorkbookWriter`/`WorkbookReader` and checks the tamper hash logic.
 
 ## Definition of done (v1)
 M0–M7 accepted in Revit 2025 on a real project, plus a smoke test (open window, export, import one change) in Revit 2023, 2024 and 2026, (≥ 5,000 elements) with no unhandled exceptions in the log.

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Revit entry point (DocumentLink.dll) and the single DocumentLink.addin. Deploys the whole suite. -->
+  <Import Project="..\Revit.props" />
+  <PropertyGroup>
+    <RootNamespace>DocumentLink</RootNamespace>
+    <AssemblyName>DocumentLink</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <DeployToRevit Condition="'$(DeployToRevit)' == ''">true</DeployToRevit>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="DocumentLink.addin" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Suite.Core\Suite.Core.csproj" />
+    <ProjectReference Include="..\Suite.Revit\Suite.Revit.csproj" />
+    <ProjectReference Include="..\Suite.UI\Suite.UI.csproj" />
+    <ProjectReference Include="..\Modules\ExcelSync\ExcelSync.csproj" />
+  </ItemGroup>
+
+  <!-- Copies the build output to %AppData%\Autodesk\Revit\Addins\<ver>\ (manifest) and ...\DocumentLink\ (DLLs) -->
+  <Target Name="DeployToRevitAddins" AfterTargets="Build" Condition="'$(DeployToRevit)' == 'true' And '$(OS)' == 'Windows_NT'">
+    <PropertyGroup>
+      <AddinRoot>$(AppData)\Autodesk\Revit\Addins\$(RevitVersion)</AddinRoot>
+    </PropertyGroup>
+    <ItemGroup>
+      <DeployFiles Include="$(TargetDir)**\*.*" Exclude="$(TargetDir)**\*.addin" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetDir)DocumentLink.addin" DestinationFolder="$(AddinRoot)" />
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(AddinRoot)\DocumentLink\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

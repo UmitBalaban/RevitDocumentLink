@@ -37,8 +37,8 @@ public partial class MainWindow : Window
         InitializeComponent();
         Current = this;
         Closed += (_, _) => { if (Current == this) Current = null; };
-        Title = $"DocumentLink {App.Version} – Excel Sync (Revit {App.RevitVersion})";
-        VersionText.Text = $"Excel Sync · {App.Version} · Revit {App.RevitVersion}";
+        Title = $"DocumentLink {AddinInfo.Version} – Excel Sync (Revit {AddinInfo.RevitVersion})";
+        VersionText.Text = $"Excel Sync · {AddinInfo.Version} · Revit {AddinInfo.RevitVersion}";
         DataContext = _vm;
 
         ThemeManager.Register(this);
@@ -58,7 +58,7 @@ public partial class MainWindow : Window
 
     private void UpdateLogo() =>
         Logo.Source = new BitmapImage(new Uri(
-            $"pack://application:,,,/DocumentLink;component/Resources/Icons/icon_{(ThemeManager.IsDark ? "dark" : "light")}_32.png"));
+            $"pack://application:,,,/DocumentLink.ExcelSync;component/Resources/Icons/icon_{(ThemeManager.IsDark ? "dark" : "light")}_32.png"));
 
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
