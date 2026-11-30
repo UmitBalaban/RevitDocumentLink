@@ -1,6 +1,6 @@
-# DocumentLink Suite — notes for Claude Code
+# DocumentLink — notes for Claude Code
 
-**Scope:** this repo is growing from DocumentLink into a five-module suite (DocumentLink, SheetBuilder, ViewManager, ParamManager, FamilyManager). Start with `docs/suite/00_SUITE_OVERVIEW.md`; work plan in `docs/suite/60_SUITE_MILESTONES.md` (phase S0 restructure comes after DocumentLink M0–M1). Before every milestone read the newest files in `test-reports/` and fix open issues first; after every manual test write a report there from `test-reports/_template.md`.
+**Scope:** DocumentLink is growing from one Excel tool into one add-in with five modules (Excel Sync, Sheets, Views, Parameters, Families). Start with `docs/suite/00_SUITE_OVERVIEW.md`; work plan in `docs/suite/60_SUITE_MILESTONES.md` (phase S0 restructure comes after DocumentLink M0–M1, then T0 automated tests). Before every milestone read the newest files in `test-reports/` and fix open issues first; after every manual test write a report there from `test-reports/_template.md`.
 
 Revit **2023–2026** add-in (C# 12, WPF; .NET Framework 4.8 for 2023/2024, .NET 8 for 2025/2026), UI in English, that round-trips model data to Excel. Specs live in `docs/` (product decisions: `docs/09_DECISIONS.md`); work plan and acceptance tests in `docs/05_AGENT_INSTRUCTIONS.md` — follow its milestones in order and stop after each one.
 
@@ -8,7 +8,7 @@ Revit **2023–2026** add-in (C# 12, WPF; .NET Framework 4.8 for 2023/2024, .NET
 - Build one version: `dotnet build src/DocumentLink/DocumentLink.csproj -c Release -p:RevitVersion=2025` (2023 | 2024 | 2025 | 2026; default 2025). Deploys to `%AppData%\Autodesk\Revit\Addins\<ver>\`.
 - Build all four: `./build-all.ps1` (add `-NoDeploy` while Revit is open). **Every milestone must build for all four versions.**
 - Build without deploying (e.g. while Revit is running and DLLs are locked): add `-p:DeployToRevit=false`
-- Tests (from M2 on): `dotnet test tests/DocumentLink.Tests`
+- Tests (from T0 on): `./tools/run-tests.ps1 [-Versions 2023,2024,2025,2026] [-Filter X] [-Push]` — L1 unit tests + L2 tests inside Revit (Revit must be closed; it opens and closes by itself). Report goes to `test-reports/auto/`. See `docs/suite/80_AUTOMATED_TESTING.md`.
 - Runtime log: `%AppData%\DocumentLink\Logs\<date>.log` — read it after every manual Revit test.
 
 ## Rules
@@ -21,4 +21,4 @@ Revit **2023–2026** add-in (C# 12, WPF; .NET Framework 4.8 for 2023/2024, .NET
 - The user wants to be consulted on design decisions: when the spec leaves a visible UI choice open, ask before building it.
 - **Values must be exported the way Revit's Properties palette shows them** — level/phase/material/workset/type *names*, enum *labels*, numbers in project display units — never ids or internal units. `docs/08_VALUE_RULES.md` is binding; extend its table for any parameter type it doesn't cover instead of guessing.
 - Revit must be closed for the deploy copy to succeed; if a build fails with "file in use", rebuild with `-p:DeployToRevit=false` and tell the user.
-- You cannot click inside Revit yourself: after each milestone, give the user a short numbered manual test list and ask for the result and the log.
+- You cannot click inside Revit yourself, but you can test inside Revit: write L2 tests for every acceptance criterion and run them with `tools/run-tests.ps1` until green. Only then give the user a short numbered manual UI test list (≤ 10 steps) and ask for the result and the log.

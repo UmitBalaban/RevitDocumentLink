@@ -5,16 +5,20 @@ For the coding agent (Claude Code on the Windows/Revit machine). Same working ru
 - After every manual test the owner (or you, from the log) fills a test report in `/test-reports/` — see its README. **Read the latest reports before starting a milestone**; open problems there come first.
 - Every milestone records timings for its acceptance steps in the report. Time budgets below are targets on the owner's test model; if a budget is missed, say so and propose a fix before moving on.
 - Ask the owner before any visible UI decision the specs leave open.
+- From T0 on, every acceptance criterion below is also an automated L2 test (`80_AUTOMATED_TESTING.md`). Run `./tools/run-tests.ps1` until green before handing the short manual (L3) list to the owner; push the auto report with `-Push`.
 
 ## Phase S0 — Suite restructure (do this after DocumentLink M0–M1 build and load)
 1. Create `src/Suite.sln` with `Suite.Core`, `Suite.Revit`, `Suite.UI`, `Suite.App`, `Modules/DocumentLink` per `00_SUITE_OVERVIEW.md`. Move existing code without changing behaviour: `Infrastructure/*` → `Suite.Revit/Infrastructure`, `Core/Models` + `Core/Excel` + `DiffEngine` → `Suite.Core`, theme → `Suite.UI`.
-2. `IModule` interface + ribbon registration in `Suite.App`; one `.addin`; DocumentLink becomes the first module. Ribbon per 00 (or the owner's decision in 09).
+2. `IModule` interface + ribbon registration in `Suite.App`; one `DocumentLink.addin`; the existing tool becomes module `Modules/ExcelSync`. Ribbon tab **DocumentLink** per 00.
 3. `Directory.Build.props` keeps per-version obj folders; `build-all.ps1` builds the solution for 2023–2026; deploy copies the whole suite folder.
 4. `tests/Suite.Core.Tests` (xUnit) runs in CI-less mode on the owner's machine (`dotnet test`).
-- Accept: all four builds pass; Revit shows the suite tab with the DocumentLink button working exactly as before; old DocumentLink add-in folder removed from Addins (tell the owner).
+- Accept: all four builds pass; Revit shows the DocumentLink tab with the Excel Sync button working exactly as before; the old Add-Ins panel button is gone (tell the owner).
 
-## Phase D — DocumentLink v1
-Milestones M1.5–M7 from `docs/05_AGENT_INSTRUCTIONS.md`, now inside `Modules/DocumentLink`. While doing M2/M3, put reusable pieces into the shared projects (staging, Excel conventions, report window) so P/V/S/F can use them.
+## Phase T0 — Automated tests
+See `80_AUTOMATED_TESTING.md` §Milestone T0: test projects, first Revit smoke test, finished `tools/run-tests.ps1`, first pushed auto report.
+
+## Phase D — Excel Sync v1
+Milestones M1.5–M7 from `docs/05_AGENT_INSTRUCTIONS.md`, now inside `Modules/ExcelSync`. While doing M2/M3, put reusable pieces into the shared projects (staging, Excel conventions, report window) so P/V/S/F can use them.
 
 ## Phase P — ParamManager (`30_PARAMMANAGER_SPEC.md`)
 - **P1** Shared components: `StagedRow`, BatchGrid, Rename, ReportWindow, ProfileBar in shared projects (50 §1–3, §6–7). Unit tests for staging and rename/builder logic.

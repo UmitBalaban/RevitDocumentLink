@@ -15,5 +15,6 @@
 | 11 | Module order: DocumentLink v1 → ParamManager → ViewManager (+ Align Views) → SheetBuilder → FamilyManager. | 2026-11-30 |
 | 12 | Clean-room: specs from public docs + black-box tests on our own models; no decompiling of reference tools (`docs/suite/70_REFERENCE_SOURCES.md`). | 2026-11-30 |
 | 13 | Test feedback lives in `test-reports/` (one report per milestone and Revit version, with timings). | 2026-11-30 |
-| — | **Open:** final suite name and module names (working names: DocumentLink, SheetBuilder, ViewManager, ParamManager, FamilyManager). | — |
-| — | **Open:** ribbon — own suite tab (default in 00) vs. Add-Ins tab (decision 5). Decide before S0. | — |
+| 14 | Product name stays **DocumentLink**; all five tools are modules inside it: Excel Sync, Sheets, Views, Parameters, Families. | 2026-11-30 |
+| 15 | Ribbon: own tab **DocumentLink**, one panel per module (replaces decision 5). | 2026-11-30 |
+| 16 | Self-testing: L1 unit tests + L2 tests inside Revit via ricaun.RevitTest, run by `tools/run-tests.ps1`, reports pushed to `test-reports/auto/` (`docs/suite/80_AUTOMATED_TESTING.md`). Comparison with reference tools only by black-box outputs. | 2026-11-30 |
