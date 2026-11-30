@@ -33,6 +33,9 @@ public partial class ParamWindow : Window
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         _vm.SetSelection(Grid.SelectedItems.OfType<ParamRow>());
 
+    private void SpGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        _vm.SharedFileEditor.SetSelection(SpGrid.SelectedItems.OfType<SpRow>());
+
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (e.ClickCount == 2) Maximize_Click(sender, e);
@@ -44,8 +47,9 @@ public partial class ParamWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.PendingCount > 0 &&
-            MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+        var pending = _vm.PendingCount + _vm.SharedFileEditor.PendingCount;
+        if (pending > 0 &&
+            MessageBox.Show(this, $"{pending} staged changes are not applied / saved. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

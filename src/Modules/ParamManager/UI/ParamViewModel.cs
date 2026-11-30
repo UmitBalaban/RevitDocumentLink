@@ -122,8 +122,27 @@ public sealed partial class ParamViewModel : ObservableObject
     private List<ParamRow> _selected = new();
     public Func<Window?>? Owner { get; set; }
 
+    /// <summary>Shared File Editor tab.</summary>
+    public SharedFileViewModel SharedFileEditor { get; }
+
+    /// <summary>Adds definitions from the shared file as new rows (same GUID) unless a row with that GUID / name exists. Returns the count.</summary>
+    public int StageFromSharedFile(IEnumerable<ParamDef> defs)
+    {
+        var n = 0;
+        foreach (var d in defs)
+        {
+            if (Rows.Any(r => string.Equals(r.Guid, d.Guid, StringComparison.OrdinalIgnoreCase) ||
+                              string.Equals(r.Name, d.Name, StringComparison.OrdinalIgnoreCase))) continue;
+            Track(new ParamRow(RowState.ToCreate, d));
+            n++;
+        }
+        Revalidate();
+        return n;
+    }
+
     public ParamViewModel()
     {
+        SharedFileEditor = new SharedFileViewModel(this);
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = o => o is ParamRow r && (ShowExisting || r.IsNew) &&
             (Search.Length == 0 || (r.Name ?? "").ContainsIgnoreCase(Search) || (r.Description ?? "").ContainsIgnoreCase(Search) ||

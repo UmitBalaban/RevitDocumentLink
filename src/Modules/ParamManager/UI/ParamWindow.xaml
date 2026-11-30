@@ -77,7 +77,9 @@
                 </DockPanel>
             </Border>
 
-            <Grid Margin="12">
+            <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Background="Transparent" Padding="0" Margin="12,8,12,0">
+            <TabItem Header="Parameters" Style="{StaticResource SourceTab}">
+            <Grid Margin="0,12,0,12">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="560"/>
                     <ColumnDefinition Width="8"/>
@@ -205,6 +207,72 @@
                     </DockPanel>
                 </Border>
             </Grid>
+            </TabItem>
+
+            <!-- ===== Shared File Editor (docs/suite/30 cl. 4) ===== -->
+            <TabItem Header="Shared File" Style="{StaticResource SourceTab}">
+                <Border Style="{StaticResource Panel}" Margin="0,12,0,12" DataContext="{Binding SharedFileEditor}">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PbButton}" Content="Load" Command="{Binding LoadCommand}" Margin="0,0,12,0"
+                                            ToolTip="Open the file chosen in the title bar"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Add" Command="{Binding AddCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Duplicate" Command="{Binding DuplicateCommand}" Margin="0,0,4,0"
+                                            ToolTip="Copies with a new GUID"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Rename…" Command="{Binding RenameCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Move to group…" Command="{Binding MoveToGroupCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Rename group…" Command="{Binding RenameGroupCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbButton}" Content="New GUID…" Command="{Binding NewGuidCommand}" Margin="0,0,12,0"
+                                            ToolTip="Breaks the link to existing data – read the warning"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Stage for binding" Command="{Binding StageForBindingCommand}"
+                                            ToolTip="Copy the selected definitions to the Parameters tab (same GUID) to bind them to categories"/>
+                                </StackPanel>
+                                <ComboBox DockPanel.Dock="Right" Width="160" Margin="8,0,0,0" ItemsSource="{Binding GroupFilters}" SelectedItem="{Binding GroupFilter}"/>
+                                <TextBox Style="{StaticResource PbSearch}" Tag="Search name, description, GUID" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"/>
+                            </DockPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PbGhost}" Content="Save as…" Command="{Binding SaveAsCommand}" Margin="0,0,6,0"/>
+                                    <Button Style="{StaticResource PbPrimary}" Command="{Binding SaveCommand}" ToolTip="Writes the file (timestamped backup first) and lets Revit read it once">
+                                        <TextBlock><Run Text="Save"/><Run Text=" ("/><Run Text="{Binding PendingCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                    </Button>
+                                </StackPanel>
+                                <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                            </DockPanel>
+                        </Border>
+                        <DataGrid x:Name="SpGrid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource ParamRowStyle}" SelectionMode="Extended"
+                                  SelectionChanged="SpGrid_SelectionChanged" FrozenColumnCount="2">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="200"/>
+                                <DataGridTextColumn Header="Group" Binding="{Binding GroupName}" Width="140" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="Data type" Width="170" SortMemberPath="DataType">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <ComboBox ItemsSource="{Binding DataContext.Lookups.DataTypes, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                      SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding DataType, UpdateSourceTrigger=PropertyChanged}"
+                                                      BorderThickness="0" Background="Transparent"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="GUID" Binding="{Binding Guid}" Width="260" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Description" Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Width="200"/>
+                                <DataGridCheckBoxColumn Header="Visible" Binding="{Binding Visible, UpdateSourceTrigger=PropertyChanged}" Width="60"/>
+                                <DataGridCheckBoxColumn Header="User modifiable" Binding="{Binding UserModifiable, UpdateSourceTrigger=PropertyChanged}" Width="105"/>
+                                <DataGridCheckBoxColumn Header="Hide when no value" Binding="{Binding HideWhenNoValue, UpdateSourceTrigger=PropertyChanged}" Width="125"/>
+                                <DataGridTextColumn Header="In project" Binding="{Binding InProject}" Width="160" IsReadOnly="True"/>
+                                <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="180" IsReadOnly="True"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                </Border>
+            </TabItem>
+            </TabControl>
         </DockPanel>
     </Border>
 </Window>
