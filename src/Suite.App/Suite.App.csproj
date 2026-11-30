@@ -18,6 +18,7 @@
     <ProjectReference Include="..\Modules\ExcelSync\ExcelSync.csproj" />
     <ProjectReference Include="..\Modules\ParamManager\ParamManager.csproj" />
     <ProjectReference Include="..\Modules\ViewManager\ViewManager.csproj" />
+    <ProjectReference Include="..\Modules\SheetBuilder\SheetBuilder.csproj" />
   </ItemGroup>
 
   <!-- Copies the build output to %AppData%\Autodesk\Revit\Addins\<ver>\ (manifest) and ...\DocumentLink\ (DLLs) -->

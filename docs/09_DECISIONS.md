@@ -29,3 +29,7 @@
 | 25 | Every module window uses the Excel Sync style (custom title bar, Suite.UI theme, light/dark). | 2026-11-30 |
 | 26 | Views window: left panel = view-type list with counts + "on sheet" and set filters (not a Project Browser tree). | 2026-11-30 |
 | 27 | Name Builder opens as its own dialog with live preview (shared by Views, Sheets, Families); recipes are kept in profiles. | 2026-11-30 |
+| 28 | Sheets window: left panel = title block types with counts + sheet sets and Revit print sets (same store as view sets, `NamedSet.Kind = "Sheets"`). | 2026-11-30 |
+| 29 | New sheets from a template / duplicates copy views **with detailing** by default (dialog remembers the last choice). | 2026-11-30 |
+| 30 | Revisions tab gets its own small revision editor (not Revit's dialog). | 2026-11-30 |
+| 31 | New sheets are committed in chunks of 8 inside one TransactionGroup: Revit 2025 commits many with-detailing view copies in one transaction much slower than linearly (150 copies 45 s, chunked 6 s). | 2026-11-30 |

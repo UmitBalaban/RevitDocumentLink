@@ -1,0 +1,200 @@
+<Window x:Class="DocumentLink.SheetBuilder.UI.SheetWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DocumentLink – Sheets" Width="1320" Height="780" MinWidth="1000" MinHeight="560"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="12">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Grid.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="RowStyle" TargetType="DataGridRow">
+                <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                <Setter Property="ToolTip" Value="{Binding Error}"/>
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Error}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="ToCreate"><Setter Property="Background" Value="{DynamicResource InstBg}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="ToDuplicate"><Setter Property="Background" Value="{DynamicResource InstBg}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Modified"><Setter Property="Background" Value="{DynamicResource TypeBg}"/></DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="ToDelete">
+                        <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/><Setter Property="Background" Value="{DynamicResource MissBg}"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Error"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="CellCombo" TargetType="ComboBox">
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="SelectedValuePath" Value="Id"/>
+                <Setter Property="DisplayMemberPath" Value="Label"/>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border BorderBrush="{DynamicResource Border}" BorderThickness="1">
+        <DockPanel>
+            <!-- Title bar -->
+            <Border DockPanel.Dock="Top" Height="44" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1"
+                    MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                        <Button Style="{StaticResource CaptionButton}" Content="&#xE921;" Click="Minimize_Click" ToolTip="Minimize"/>
+                        <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click"/>
+                        <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" FontFamily="{StaticResource Glyphs}" FontSize="10" Click="Close_Click" ToolTip="Close"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                        <TextBlock Text="&#xE7C3;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TitleText" Text="Sheets" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Bottom bar -->
+            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                        <Button Style="{StaticResource PbGhost}" Content="Revert edits" Command="{Binding RevertEditsCommand}" Margin="0,0,6,0"
+                                ToolTip="Undo the edits of the selected rows (all rows when nothing is selected)"/>
+                        <Button Style="{StaticResource PbGhost}" Content="Discard staging" Command="{Binding DiscardStagingCommand}" Margin="0,0,12,0"
+                                ToolTip="Remove all staged new sheets and undo all edits"/>
+                        <Button Style="{StaticResource PbPrimary}" Command="{Binding ApplyCommand}" ToolTip="New sheets, numbers, names, title blocks, parameters and deletes in one Revit Undo step">
+                            <TextBlock><Run Text="Apply"/><Run Text=" ("/><Run Text="{Binding PendingCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                        </Button>
+                    </StackPanel>
+                    <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+
+            <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Background="Transparent" Padding="0" Margin="12,8,12,0">
+                <TabItem Header="Sheets" Style="{StaticResource SourceTab}">
+                    <Grid Margin="0,12,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Title blocks + sets -->
+                        <Border Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <TextBlock Text="Title blocks" ToolTip="Tick title block types to show only their sheets; nothing ticked = all"/>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <StackPanel>
+                                        <TextBlock Text="Set" Style="{StaticResource Muted}"/>
+                                        <ComboBox ItemsSource="{Binding SetNames}" SelectedItem="{Binding SetFilter}" Margin="0,2,0,4"
+                                                  ToolTip="Our sheet sets (stored in the model) and Revit print sets"/>
+                                        <WrapPanel>
+                                            <Button Style="{StaticResource PbGhost}" Content="Add to set…" Command="{Binding AddToSetCommand}" Margin="0,0,4,4"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Remove" Command="{Binding RemoveFromSetCommand}" Margin="0,0,4,4"
+                                                    ToolTip="Remove the selected sheets from the set chosen above"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Delete set" Command="{Binding DeleteSetCommand}" Margin="0,0,4,4"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Save as print set…" Command="{Binding SavePrintSetCommand}" Margin="0,0,4,4"
+                                                    ToolTip="Create or update a Revit print set (View/Sheet Set) from the selected sheets, or all shown sheets"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <ListBox ItemsSource="{Binding TitleBlocks}" Style="{StaticResource PbList}">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Style="{StaticResource Muted}" Margin="6,0,0,0"/>
+                                                <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+
+                        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
+
+                        <!-- Table -->
+                        <Border Grid.Column="2" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <DockPanel>
+                                        <WrapPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                            <Button Style="{StaticResource PbButton}" Content="New from template…" Command="{Binding NewFromTemplateCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Copies of a template sheet: its views (duplicated), legends, schedules and title block"/>
+                                            <Button Style="{StaticResource PbButton}" Content="New empty…" Command="{Binding NewEmptyCommand}" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Duplicate…" Command="{Binding DuplicateCommand}" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,12,0"
+                                                    ToolTip="Mark the selected sheets for deletion (click again to unmark)"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Renumber…" Command="{Binding RenumberCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Prefix, suffix, find and replace on the numbers (selected sheets, or all shown)"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Rename…" Command="{Binding RenameCommand}" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Build numbers…" Command="{Binding BuildNumbersCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Fields + text + counter, in table order"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Build names…" Command="{Binding BuildNamesCommand}" Margin="0,0,12,0"/>
+                                            <ComboBox Width="190" ItemsSource="{Binding Lookups.TitleBlocks}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                                                      SelectedValue="{Binding BatchTitleBlock}" ToolTip="Title block to set on the selected sheets (&lt;None&gt; removes it)"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Set title block" Command="{Binding SetTitleBlockCommand}" Margin="4,0,12,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Columns…" Command="{Binding ChooseColumnsCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Add sheet parameters as columns"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Open" Command="{Binding OpenSheetCommand}" ToolTip="Open the selected sheet in Revit"/>
+                                        </WrapPanel>
+                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search number, name" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"
+                                                 VerticalAlignment="Top" MinWidth="160"/>
+                                    </DockPanel>
+                                </Border>
+                                <DataGrid x:Name="Grid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
+                                          SelectionChanged="Grid_SelectionChanged" FrozenColumnCount="3" MouseDoubleClick="Grid_MouseDoubleClick">
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Open sheet" Command="{Binding OpenSheetCommand}"/>
+                                            <MenuItem Header="Duplicate…" Command="{Binding DuplicateCommand}"/>
+                                            <MenuItem Header="New sheets from this template…" Command="{Binding NewFromTemplateCommand}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Delete" Command="{Binding DeleteCommand}"/>
+                                            <MenuItem Header="Add to set…" Command="{Binding AddToSetCommand}"/>
+                                            <Separator/>
+                                            <MenuItem Header="Parameter columns…" Command="{Binding ChooseColumnsCommand}"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Number" Binding="{Binding Number, UpdateSourceTrigger=PropertyChanged}" Width="100" SortMemberPath="Number"/>
+                                        <DataGridTextColumn x:Name="NameColumn" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="260">
+                                            <DataGridTextColumn.Header>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Sheet name" VerticalAlignment="Center"/>
+                                                    <ToggleButton Margin="6,0,0,0" Padding="2,0" IsChecked="{Binding DataContext.NameLocked, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                  Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextMuted}"
+                                                                  FontFamily="{StaticResource Glyphs}" Content="&#xE72E;" ToolTip="Lock the sheet names (no edits, no rename or build)"/>
+                                                </StackPanel>
+                                            </DataGridTextColumn.Header>
+                                        </DataGridTextColumn>
+                                        <DataGridTemplateColumn Header="Title block" Width="220" SortMemberPath="TitleBlock">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><ComboBox Style="{StaticResource CellCombo}" ItemsSource="{Binding DataContext.Lookups.TitleBlocks, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding TitleBlock, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTemplateColumn Header="Views" Width="55" SortMemberPath="Views">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding Views}" ToolTip="{Binding ViewNames}" Padding="4,0"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Revisions" Binding="{Binding Revisions}" Width="90" IsReadOnly="True"/>
+                                        <!-- parameter columns are inserted here by the window -->
+                                        <DataGridTextColumn x:Name="ErrorColumn" Header="Error" Binding="{Binding Error}" Width="*" MinWidth="120" IsReadOnly="True"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Views on Sheets" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S2"/>
+                <TabItem Header="Revisions" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S3"/>
+                <TabItem Header="Placeholders" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S4"/>
+            </TabControl>
+        </DockPanel>
+    </Border>
+</Window>

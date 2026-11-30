@@ -1,0 +1,78 @@
+using System.Windows;
+using DocumentLink.Core.Models;
+using DocumentLink.UI;
+
+namespace DocumentLink.SheetBuilder.UI;
+
+/// <summary>What to stage: source sheet (-1 = empty), how many, title block ("" = same as source) and copy options.</summary>
+public sealed record SheetCopyRequest(long SourceId, int Count, string TitleBlock, SheetCopyOptions Options);
+
+/// <summary>New sheets from a template sheet, empty sheets, or duplicates of selected sheets (docs/suite/10 cl. 1).</summary>
+public partial class SheetCopyDialog : Window
+{
+    public enum Mode { FromTemplate, Empty, Duplicate }
+
+    private static readonly LabeledId SameAsSource = new("", "<Same as the source sheet>");
+    private static SheetCopyOptions _last = new();
+    private readonly Mode _mode;
+    private readonly IReadOnlyList<SheetInfo> _sheets;
+    private SheetCopyRequest? _result;
+
+    private SheetCopyDialog(Mode mode, IReadOnlyList<SheetInfo> sheets, IReadOnlyList<LabeledId> titleBlocks, SheetInfo? preselect)
+    {
+        InitializeComponent();
+        ThemeManager.Register(this);
+        _mode = mode;
+        _sheets = sheets;
+        TemplateBox.ItemsSource = sheets.Select(Label).ToList();
+        if (preselect is not null) TemplateBox.SelectedItem = Label(preselect);
+        var tbs = mode == Mode.Empty ? titleBlocks.ToList() : new[] { SameAsSource }.Concat(titleBlocks).ToList();
+        TitleBlockBox.ItemsSource = tbs;
+        TitleBlockBox.SelectedIndex = mode == Mode.Empty && tbs.Count > 1 ? 1 : 0;
+        ViewsBox.ItemsSource = ViewCopy.All.Select(ViewCopy.Label).ToList();
+        ViewsBox.SelectedItem = ViewCopy.Label(_last.Views);
+        LegendsBox.IsChecked = _last.KeepLegends;
+        SchedulesBox.IsChecked = _last.KeepSchedules;
+        TitleValuesBox.IsChecked = _last.CopyTitleBlockValues;
+        RevisionsBox.IsChecked = _last.CopyRevisions;
+        if (mode != Mode.FromTemplate) { TemplateLabel.Visibility = Visibility.Collapsed; TemplateBox.Visibility = Visibility.Collapsed; }
+        if (mode == Mode.Empty) { ViewsLabel.Visibility = Visibility.Collapsed; ViewsBox.Visibility = Visibility.Collapsed; Options.Visibility = Visibility.Collapsed; }
+        Loaded += (_, _) => (mode == Mode.FromTemplate ? (UIElement)TemplateBox : CountBox).Focus();
+    }
+
+    private static string Label(SheetInfo s) => $"{s.Number} - {s.Name}";
+
+    /// <param name="sheets">Sheets to pick the template from (FromTemplate only).</param>
+    public static SheetCopyRequest? Ask(Window? owner, Mode mode, string heading, IReadOnlyList<SheetInfo> sheets, IReadOnlyList<LabeledId> titleBlocks, SheetInfo? preselect = null)
+    {
+        var dlg = new SheetCopyDialog(mode, sheets, titleBlocks, preselect) { Owner = owner };
+        if (owner is null) dlg.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        dlg.Heading.Text = heading;
+        dlg.ShowDialog();
+        return dlg._result;
+    }
+
+    private void Ok_Click(object sender, RoutedEventArgs e)
+    {
+        string? error = null;
+        long source = -1;
+        if (_mode == Mode.FromTemplate)
+        {
+            var text = TemplateBox.Text?.Trim() ?? "";
+            var hit = _sheets.FirstOrDefault(s => Label(s) == text) ?? _sheets.FirstOrDefault(s => s.Number == text);
+            if (hit is null) error = "Pick the template sheet from the list.";
+            else source = hit.Id;
+        }
+        if (!int.TryParse(CountBox.Text.Trim(), out var count) || count < 1 || count > 500) error ??= "Number of sheets: 1 to 500.";
+        if (error is not null) { Error.Text = error; Error.Visibility = Visibility.Visible; return; }
+
+        var views = ViewCopy.All.FirstOrDefault(v => ViewCopy.Label(v) == (string?)ViewsBox.SelectedItem) ?? ViewCopy.WithDetailing;
+        _last = new SheetCopyOptions
+        {
+            Views = views, KeepLegends = LegendsBox.IsChecked == true, KeepSchedules = SchedulesBox.IsChecked == true,
+            CopyTitleBlockValues = TitleValuesBox.IsChecked == true, CopyRevisions = RevisionsBox.IsChecked == true,
+        };
+        _result = new SheetCopyRequest(source, count, (TitleBlockBox.SelectedItem as LabeledId)?.Id ?? "", _last);
+        Close();
+    }
+}

@@ -1,0 +1,46 @@
+<Window x:Class="DocumentLink.SheetBuilder.UI.SheetCopyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DocumentLink" Width="480" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Surface}" FontFamily="Segoe UI" FontSize="12" Foreground="{DynamicResource Text}" ShowInTaskbar="False">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="18,16">
+        <TextBlock x:Name="Heading" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"/>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="TemplateLabel" Text="Template sheet" VerticalAlignment="Center"/>
+            <ComboBox x:Name="TemplateBox" Grid.Column="1" Margin="0,3" IsEditable="True" IsTextSearchEnabled="True" StaysOpenOnEdit="True"
+                      ToolTip="Type to search by number or name"/>
+            <TextBlock Grid.Row="1" Text="Number of sheets" VerticalAlignment="Center"/>
+            <TextBox x:Name="CountBox" Grid.Row="1" Grid.Column="1" Margin="0,3" Width="80" HorizontalAlignment="Left" Text="1" Padding="4,3"
+                     Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Border}"/>
+            <TextBlock Grid.Row="2" Text="Title block" VerticalAlignment="Center"/>
+            <ComboBox x:Name="TitleBlockBox" Grid.Row="2" Grid.Column="1" Margin="0,3" DisplayMemberPath="Label"/>
+            <TextBlock x:Name="ViewsLabel" Grid.Row="3" Text="Views" VerticalAlignment="Center"/>
+            <ComboBox x:Name="ViewsBox" Grid.Row="3" Grid.Column="1" Margin="0,3"/>
+        </Grid>
+        <StackPanel x:Name="Options" Margin="130,6,0,0">
+            <CheckBox x:Name="LegendsBox" Content="Keep legends" IsChecked="True" Margin="0,3"/>
+            <CheckBox x:Name="SchedulesBox" Content="Keep schedules" IsChecked="True" Margin="0,3"/>
+            <CheckBox x:Name="TitleValuesBox" Content="Copy title block parameter values" IsChecked="True" Margin="0,3"
+                      ToolTip="Only when the copy keeps the same title block type"/>
+            <CheckBox x:Name="RevisionsBox" Content="Copy revisions" Margin="0,3"/>
+        </StackPanel>
+        <TextBlock x:Name="Error" Visibility="Collapsed" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{DynamicResource Danger}"/>
+        <TextBlock Text="New rows are only staged; nothing is created until Apply." Style="{StaticResource Muted}" Margin="0,12,0,0"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Style="{StaticResource PbPrimary}" Content="Stage" IsDefault="True" Click="Ok_Click" Margin="0,0,6,0"/>
+            <Button Style="{StaticResource PbButton}" Content="Cancel" IsCancel="True"/>
+        </StackPanel>
+    </StackPanel>
+</Window>
