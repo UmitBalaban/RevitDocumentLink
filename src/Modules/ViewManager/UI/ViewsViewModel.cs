@@ -156,7 +156,7 @@ public sealed partial class ViewsViewModel : ObservableObject
         if (anyType && !Types.Any(t => t.IsChecked && t.Label == r.ViewType)) return false;
         if (OnSheet == OnSheetYes && r.Sheet.Length == 0) return false;
         if (OnSheet == OnSheetNo && r.Sheet.Length > 0) return false;
-        if (SetFilter != AnySet && !(_sets.FirstOrDefault(s => s.Name == SetFilter)?.UniqueIds.Contains(r.Info.UniqueId) ?? false)) return false;
+        if (SetFilter != AnySet && !(ViewSet(SetFilter)?.UniqueIds.Contains(r.Info.UniqueId) ?? false)) return false;
         return Search.Length == 0 || (r.Name ?? "").ContainsIgnoreCase(Search) || r.Level.ContainsIgnoreCase(Search) || r.Sheet.ContainsIgnoreCase(Search);
     }
 
@@ -218,7 +218,7 @@ public sealed partial class ViewsViewModel : ObservableObject
     {
         var keep = SetFilter;
         while (SetNames.Count > 1) SetNames.RemoveAt(1);
-        foreach (var s in _sets.OrderBy(s => s.Name)) SetNames.Add(s.Name);
+        foreach (var s in _sets.Where(s => s.Kind != NamedSet.SheetKind).OrderBy(s => s.Name)) SetNames.Add(s.Name);
         SetFilter = SetNames.Contains(keep) ? keep : AnySet;
         RowsView.Refresh();
     }
@@ -348,10 +348,10 @@ public sealed partial class ViewsViewModel : ObservableObject
     {
         var rows = _selected.Where(r => !r.IsCopy).ToList();
         if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select views first.", "DocumentLink"); return; }
-        var name = ChoiceDialog.AskText(Owner?.Invoke(), "Add to set", $"Set name for {rows.Count} views (existing: {string.Join(", ", _sets.Select(s => s.Name))}). A new name creates the set.",
+        var name = ChoiceDialog.AskText(Owner?.Invoke(), "Add to set", $"Set name for {rows.Count} views (existing: {string.Join(", ", _sets.Where(s => s.Kind != NamedSet.SheetKind).Select(s => s.Name))}). A new name creates the set.",
             SetFilter != AnySet ? SetFilter : "", "Add", s => s.Trim().Length == 0 ? "Enter a name." : null);
         if (name is null) return;
-        var set = _sets.FirstOrDefault(s => s.Name == name.Trim()) ?? AddSet(name.Trim());
+        var set = ViewSet(name.Trim()) ?? AddSet(name.Trim());
         foreach (var r in rows) if (!set.UniqueIds.Contains(r.Info.UniqueId)) set.UniqueIds.Add(r.Info.UniqueId);
         await SaveSetsAsync($"{rows.Count} views added to '{set.Name}'.");
     }
@@ -359,7 +359,7 @@ public sealed partial class ViewsViewModel : ObservableObject
     [RelayCommand]
     private async Task RemoveFromSetAsync()
     {
-        var set = _sets.FirstOrDefault(s => s.Name == SetFilter);
+        var set = ViewSet(SetFilter);
         if (set is null) { MessageBox.Show(Owner?.Invoke(), "Choose the set in the set filter first.", "DocumentLink"); return; }
         foreach (var r in _selected) set.UniqueIds.Remove(r.Info.UniqueId);
         await SaveSetsAsync($"{_selected.Count} views removed from '{set.Name}'.");
@@ -368,12 +368,14 @@ public sealed partial class ViewsViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteSetAsync()
     {
-        var set = _sets.FirstOrDefault(s => s.Name == SetFilter);
+        var set = ViewSet(SetFilter);
         if (set is null) return;
         if (MessageBox.Show(Owner?.Invoke(), $"Delete the set '{set.Name}'? The views stay.", "DocumentLink", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         _sets.Remove(set);
         await SaveSetsAsync($"Set '{set.Name}' deleted.");
     }
+
+    private NamedSet? ViewSet(string name) => _sets.FirstOrDefault(s => s.Kind != NamedSet.SheetKind && s.Name == name);
 
     private NamedSet AddSet(string name)
     {

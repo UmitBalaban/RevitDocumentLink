@@ -66,5 +66,8 @@ public sealed class ViewChange
 public sealed class NamedSet
 {
     public string Name { get; set; } = "";
+    /// <summary>"" = view set (Views window), "Sheets" = sheet set (Sheets window).</summary>
+    public string Kind { get; set; } = "";
     public List<string> UniqueIds { get; set; } = new();
+    public const string SheetKind = "Sheets";
 }
