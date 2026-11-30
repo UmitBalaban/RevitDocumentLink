@@ -37,6 +37,7 @@ public class TemplateTests
                 src.SetFilterOverrides(filter.Id, new OverrideGraphicSettings().SetProjectionLineColor(red));
                 src.SetCategoryHidden(new ElementId(BuiltInCategory.OST_Rooms), true);
                 src.get_Parameter(BuiltInParameter.VIEW_DETAIL_LEVEL).Set((int)ViewDetailLevel.Fine);
+                var model = src.GetViewDisplayModel(); model.Transparency = 40; src.SetViewDisplayModel(model);
                 for (var i = 1; i <= 5; i++)
                 {
                     var d = TemplateService.DuplicateTemplate(doc, src);
@@ -51,14 +52,19 @@ public class TemplateTests
             }
 
             var settings = TemplateService.ReadSettings(doc, src.Id.Id());
+            Assert.That(settings.Where(s => long.TryParse(s.Label, out _)), Is.Empty, "every setting has a name, none is a bare id");
+            var display = settings.Single(s => s.Key == ((long)(int)BuiltInParameter.GRAPHIC_DISPLAY_OPTIONS_MODEL).ToString());
+            var range = settings.Single(s => s.Key == ((long)(int)BuiltInParameter.PLAN_VIEW_RANGE).ToString());
+            Assert.That(display.Copyable && range.Copyable, "Model Display and View Range can be copied");
             var detailKey = settings.Single(s => s.Kind == "Parameter" && s.Key == ((long)(int)BuiltInParameter.VIEW_DETAIL_LEVEL).ToString()).Key;
             var report = Timing.Measure(nameof(Templates_Transfer_VgFiltersAndDetailLevel_ToFiveTemplates), "transfer",
-                () => TemplateService.Transfer(doc, src.Id.Id(), targets, new[] { TemplateService.VgKey, TemplateService.FiltersKey, detailKey }));
+                () => TemplateService.Transfer(doc, src.Id.Id(), targets, new[] { TemplateService.VgKey, TemplateService.FiltersKey, detailKey, display.Key, range.Key }));
             Assert.That(report.Where(r => r.Result == ReportResult.Error), Is.Empty, string.Join("\n", report.Select(r => $"{r.Item} {r.Action}: {r.Message}")));
 
             foreach (var id in targets)
             {
                 var v = (View)doc.GetElement(id.ToElementId());
+                Assert.That(v.GetViewDisplayModel().Transparency, Is.EqualTo(40), v.Name + " model display");
                 var f = v.GetFilters().Single();
                 Assert.That(v.GetFilterOverrides(f).ProjectionLineColor.Red, Is.EqualTo(255), v.Name);
                 Assert.That(v.GetCategoryHidden(new ElementId(BuiltInCategory.OST_Rooms)), Is.True, v.Name);

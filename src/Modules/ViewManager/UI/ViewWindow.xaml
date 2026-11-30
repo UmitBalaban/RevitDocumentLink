@@ -278,7 +278,7 @@
                                             </GroupStyle>
                                         </ListBox.GroupStyle>
                                         <ListBox.ItemTemplate>
-                                            <DataTemplate><CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}"/></DataTemplate>
+                                            <DataTemplate><CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}" IsEnabled="{Binding Item.Copyable}"/></DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                 </DockPanel>

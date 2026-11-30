@@ -239,14 +239,14 @@ public sealed partial class TemplatesViewModel : ObservableObject
     [RelayCommand]
     private void CheckShownSettings(string? on)
     {
-        foreach (var s in SettingsView.Cast<Tick<TemplateSetting>>()) s.IsChecked = on != "false";
+        foreach (var s in SettingsView.Cast<Tick<TemplateSetting>>()) s.IsChecked = on != "false" && s.Item.Copyable;
     }
 
     [RelayCommand]
     private async Task TransferAsync()
     {
         if (Source is null) return;
-        var keys = Settings.Where(s => s.IsChecked).Select(s => s.Item.Key).ToList();
+        var keys = Settings.Where(s => s.IsChecked && s.Item.Copyable).Select(s => s.Item.Key).ToList();
         var dest = Destinations.Where(d => d.IsChecked && d.Item.Id != Source.Id).Select(d => d.Item).ToList();
         if (keys.Count == 0 || dest.Count == 0) { MessageBox.Show(_owner(), "Tick at least one setting and one destination template.", "DocumentLink"); return; }
         if (MessageBox.Show(_owner(), $"Copy {keys.Count} settings from '{Source.Name}' to {dest.Count} templates?\n\nOne Undo step. Settings a destination doesn't have are reported, not forced.",

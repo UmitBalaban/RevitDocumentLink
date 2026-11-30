@@ -9,7 +9,10 @@ namespace DocumentLink.Core.Revit;
 public sealed record TemplateInfo(long Id, string Name, string ViewType, string ViewTypeLabel, string Discipline, int UsedBy);
 
 /// <summary>One transferable setting of a template: a template parameter, or a special group (V/G categories, filters).</summary>
-public sealed record TemplateSetting(string Key, string Label, string Kind);
+public sealed record TemplateSetting(string Key, string Label, string Kind)
+{
+    public bool Copyable => Kind != TemplateService.NotAvailable;
+}
 
 /// <summary>View Templates + Template Transfer (docs/suite/20 cl. 2–3). API context.</summary>
 public static class TemplateService
@@ -35,16 +38,70 @@ public static class TemplateService
         var t = doc.GetElement(templateId.ToElementId()) as View ?? throw new InvalidOperationException("template not found");
         var list = new List<TemplateSetting>
         {
-            new(VgKey, "Visibility/Graphics – category overrides and visibility", "V/G"),
+            new(VgKey, "Visibility/Graphics – model, annotation, analytical and import categories (visibility + overrides)", "V/G"),
             new(FiltersKey, $"Filters ({t.GetFilters().Count}) – with their overrides and visibility", "V/G"),
         };
         foreach (var id in t.GetTemplateParameterIds())
         {
+            var raw = id.Id();
+            if (VgGroup.Contains(raw)) continue; // covered by the V/G and Filters rows above
             var p = FindParam(t, id);
-            var name = p?.Definition.Name ?? id.Id().ToString();
-            list.Add(new TemplateSetting(id.Id().ToString(), name, "Parameter"));
+            if (p is not null) { list.Add(new TemplateSetting(raw.ToString(), p.Definition.Name, "Parameter")); continue; }
+            // Template settings that are not parameters (Model Display, View Range, Color Scheme…): label from Revit.
+            string label;
+            try { label = LabelUtils.GetLabelFor((BuiltInParameter)(int)raw); } catch { label = raw.ToString(); }
+            list.Add(Special.Contains(raw)
+                ? new TemplateSetting(raw.ToString(), label, "Display")
+                : new TemplateSetting(raw.ToString(), $"{label} – not reachable through the Revit API, copy it in Revit", NotAvailable));
         }
-        return list.GroupBy(s => s.Key).Select(g => g.First()).OrderBy(s => s.Kind == "V/G" ? 0 : 1).ThenBy(s => s.Label).ToList();
+        return list.GroupBy(s => s.Key).Select(g => g.First())
+            .OrderBy(s => s.Kind switch { "V/G" => 0, "Display" => 1, "Parameter" => 2, _ => 3 }).ThenBy(s => s.Label).ToList();
+    }
+
+    public const string NotAvailable = "Not available";
+
+    private static long B(BuiltInParameter p) => (long)(int)p;
+
+    /// <summary>V/G template settings handled by the V/G and Filters rows.</summary>
+    private static readonly HashSet<long> VgGroup = new()
+    {
+        B(BuiltInParameter.VIS_GRAPHICS_MODEL), B(BuiltInParameter.VIS_GRAPHICS_ANNOTATION), B(BuiltInParameter.VIS_GRAPHICS_ANALYTICAL_MODEL),
+        B(BuiltInParameter.VIS_GRAPHICS_IMPORT), B(BuiltInParameter.VIS_GRAPHICS_FILTERS),
+    };
+
+    /// <summary>Non-parameter template settings we can copy with dedicated API calls.</summary>
+    private static readonly HashSet<long> Special = new()
+    {
+        B(BuiltInParameter.GRAPHIC_DISPLAY_OPTIONS_MODEL), B(BuiltInParameter.GRAPHIC_DISPLAY_OPTIONS_SKETCHY_LINES),
+        B(BuiltInParameter.PLAN_VIEW_RANGE), B(BuiltInParameter.VIEW_SCHEMA_SETTING_FOR_BUILDING),
+        B(BuiltInParameter.VIEW_SCHEMA_SETTING_FOR_SYSTEM_TEMPLATE),
+    };
+
+    /// <summary>Copies one of the <see cref="Special"/> settings; returns a short result text.</summary>
+    private static string CopySpecial(Document doc, View src, View dst, long raw)
+    {
+        if (raw == B(BuiltInParameter.GRAPHIC_DISPLAY_OPTIONS_MODEL)) { dst.SetViewDisplayModel(src.GetViewDisplayModel()); return "model display copied"; }
+        if (raw == B(BuiltInParameter.GRAPHIC_DISPLAY_OPTIONS_SKETCHY_LINES)) { dst.SetSketchyLines(src.GetSketchyLines()); return "sketchy lines copied"; }
+        if (raw == B(BuiltInParameter.PLAN_VIEW_RANGE))
+        {
+            if (src is not ViewPlan sp || dst is not ViewPlan dp) throw new InvalidOperationException("view range exists on plan templates only");
+            dp.SetViewRange(sp.GetViewRange());
+            return "view range copied";
+        }
+        // Color schemes: one per category that can have one.
+        var n = 0;
+        foreach (Category c in doc.Settings.Categories)
+        {
+            try
+            {
+                var scheme = src.GetColorFillSchemeId(c.Id);
+                if (scheme == dst.GetColorFillSchemeId(c.Id)) continue;
+                dst.SetColorFillSchemeId(c.Id, scheme);
+                n++;
+            }
+            catch { /* category can't carry a color scheme in this view type */ }
+        }
+        return $"{n} color schemes copied";
     }
 
     private static Parameter? FindParam(View v, ElementId id)
@@ -76,7 +133,22 @@ public static class TemplateService
                     else
                     {
                         var id = long.Parse(key).ToElementId();
+                        if (Special.Contains(id.Id()))
+                        {
+                            string label;
+                            try { label = LabelUtils.GetLabelFor((BuiltInParameter)(int)id.Id()); } catch { label = key; }
+                            if (!dstIds.Contains(id.Id())) { report.Add(new ReportRow(dst.Name, label, ReportResult.Warning, "this template type has no such setting – not forced")); continue; }
+                            report.Add(new ReportRow(dst.Name, label, ReportResult.Ok, CopySpecial(doc, src, dst, id.Id())));
+                            continue;
+                        }
                         var sp = FindParam(src, id);
+                        if (sp is null)
+                        {
+                            string label;
+                            try { label = LabelUtils.GetLabelFor((BuiltInParameter)(int)id.Id()); } catch { label = key; }
+                            report.Add(new ReportRow(dst.Name, label, ReportResult.Warning, "not reachable through the Revit API – copy it in Revit"));
+                            continue;
+                        }
                         if (!dstIds.Contains(id.Id()) || FindParam(dst, id) is not { } dp)
                         { report.Add(new ReportRow(dst.Name, sp?.Definition.Name ?? key, ReportResult.Warning, "this template type has no such setting – not forced")); continue; }
                         if (sp is null) continue;
