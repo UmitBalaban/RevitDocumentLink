@@ -34,6 +34,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Suite.Core\Suite.Core.csproj" />
     <ProjectReference Include="..\..\src\Suite.Revit\Suite.Revit.csproj" />
+    <ProjectReference Include="..\..\src\Suite.UI\Suite.UI.csproj" />
+    <ProjectReference Include="..\..\src\Modules\ParamManager\ParamManager.csproj" />
   </ItemGroup>
 
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />

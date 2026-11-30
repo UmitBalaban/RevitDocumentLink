@@ -16,6 +16,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Suite.Core.Tests", "..\test
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Suite.Revit.Tests", "..\tests\Suite.Revit.Tests\Suite.Revit.Tests.csproj", "{80CFE0F9-026A-40BD-9625-D67BF06A21B5}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ParamManager", "Modules\ParamManager\ParamManager.csproj", "{588292C3-CF14-459A-8737-891926D98B01}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -110,8 +112,21 @@ Global
 		{80CFE0F9-026A-40BD-9625-D67BF06A21B5}.Release|x64.Build.0 = Release|x64
 		{80CFE0F9-026A-40BD-9625-D67BF06A21B5}.Release|x86.ActiveCfg = Release|x64
 		{80CFE0F9-026A-40BD-9625-D67BF06A21B5}.Release|x86.Build.0 = Release|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Debug|Any CPU.Build.0 = Debug|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Debug|x64.ActiveCfg = Debug|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Debug|x64.Build.0 = Debug|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Debug|x86.ActiveCfg = Debug|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Debug|x86.Build.0 = Debug|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Release|Any CPU.ActiveCfg = Release|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Release|Any CPU.Build.0 = Release|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Release|x64.ActiveCfg = Release|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Release|x64.Build.0 = Release|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Release|x86.ActiveCfg = Release|x64
+		{588292C3-CF14-459A-8737-891926D98B01}.Release|x86.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{94B01C96-BE97-4C56-B106-EF39D9E37B89} = {4FE6C6DD-2206-4CE0-B155-9D6EB870E351}
+		{588292C3-CF14-459A-8737-891926D98B01} = {4FE6C6DD-2206-4CE0-B155-9D6EB870E351}
 	EndGlobalSection
 EndGlobal
