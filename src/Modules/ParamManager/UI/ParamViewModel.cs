@@ -49,12 +49,19 @@ public sealed class ParamRow : StagedRow
     public bool VariesAcrossGroups { get => Get<bool>(); set => Set(value); }
     public string? Description { get => Get<string>(); set => Set(value); }
     /// <summary>Categories as a sorted "|"-joined string so edits are tracked like any other value.</summary>
-    public string? CategoriesKey { get => Get<string>(); private set { Set(value); Raise(nameof(CategoryCount)); Raise(nameof(Categories)); } }
+    public string? CategoriesKey { get => Get<string>(); private set { Set(value); Raise(nameof(CategoryCount)); Raise(nameof(Categories)); Raise(nameof(CategoriesText)); Raise(nameof(CategoriesTooltip)); } }
 
     public bool CanVary => IsInstance;
     public IReadOnlyCollection<string> Categories =>
         (CategoriesKey ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
     public int CategoryCount => Categories.Count;
+
+    /// <summary>Category id -> name, filled by the window from Revit (one table for all rows).</summary>
+    public static Dictionary<string, string> CategoryLabels { get; set; } = new();
+    private IEnumerable<string> CategoryNames => Categories.Select(c => CategoryLabels.TryGetValue(c, out var l) ? l : c).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase);
+    /// <summary>"(3) Doors, Walls, Windows" - shown in the table so the binding is visible without selecting the row.</summary>
+    public string CategoriesText => CategoryCount == 0 ? "" : $"({CategoryCount}) {string.Join(", ", CategoryNames)}";
+    public string? CategoriesTooltip => CategoryCount == 0 ? null : string.Join(Environment.NewLine, CategoryNames);
 
     public void SetCategory(string bic, bool on)
     {
@@ -181,6 +188,7 @@ public sealed partial class ParamViewModel : ObservableObject
                 return (ParameterService.Lookups(doc), ParameterService.ReadExisting(doc), app.Application.SharedParametersFilename ?? "");
             });
             Lookups = lookups;
+            ParamRow.CategoryLabels = lookups.Categories.ToDictionary(c => c.Id, c => c.Label);
             if (SharedFile.Length == 0) SharedFile = file;
 
             CategoryNodes.Clear();

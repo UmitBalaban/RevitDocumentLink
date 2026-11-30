@@ -154,7 +154,13 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Categories" Binding="{Binding CategoryCount}" Width="80" IsReadOnly="True"/>
+                                <DataGridTemplateColumn Header="Categories" Width="240" SortMemberPath="CategoryCount" IsReadOnly="True">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding CategoriesText}" ToolTip="{Binding CategoriesTooltip}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Shared group" Binding="{Binding SharedGroup, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
                                 <DataGridTextColumn Header="Description" Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Width="200"/>
                                 <DataGridTextColumn Header="GUID" Binding="{Binding Guid, UpdateSourceTrigger=PropertyChanged}" Width="260"/>
