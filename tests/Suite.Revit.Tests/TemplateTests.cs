@@ -70,6 +70,18 @@ public class TemplateTests
                 Assert.That(v.GetCategoryHidden(new ElementId(BuiltInCategory.OST_Rooms)), Is.True, v.Name);
                 Assert.That(v.get_Parameter(BuiltInParameter.VIEW_DETAIL_LEVEL).AsInteger(), Is.EqualTo((int)ViewDetailLevel.Fine), v.Name);
             }
+
+            // Schedule templates have no V/G: reading must not throw, transfer warns instead of failing.
+            long sched;
+            using (var t = new Transaction(doc, "schedule template"))
+            {
+                t.Start();
+                sched = ViewSchedule.CreateSchedule(doc, walls).CreateViewTemplate().Id.Id();
+                t.Commit();
+            }
+            Assert.That(TemplateService.ReadSettings(doc, sched).Where(s => s.Kind == "V/G"), Is.Empty, "schedule template lists no V/G rows");
+            var sr = TemplateService.Transfer(doc, src.Id.Id(), new List<long> { sched }, new[] { TemplateService.VgKey, TemplateService.FiltersKey });
+            Assert.That(sr.Where(r => r.Result == ReportResult.Error), Is.Empty, string.Join("\n", sr.Select(r => $"{r.Item} {r.Action}: {r.Message}")));
         }
         finally { doc.Close(false); }
     }

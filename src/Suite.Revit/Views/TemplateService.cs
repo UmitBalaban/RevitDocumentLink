@@ -36,11 +36,12 @@ public static class TemplateService
     public static List<TemplateSetting> ReadSettings(Document doc, long templateId)
     {
         var t = doc.GetElement(templateId.ToElementId()) as View ?? throw new InvalidOperationException("template not found");
-        var list = new List<TemplateSetting>
+        var list = new List<TemplateSetting>();
+        if (t.AreGraphicsOverridesAllowed()) // schedule templates have no V/G
         {
-            new(VgKey, "Visibility/Graphics – model, annotation, analytical and import categories (visibility + overrides)", "V/G"),
-            new(FiltersKey, $"Filters ({t.GetFilters().Count}) – with their overrides and visibility", "V/G"),
-        };
+            list.Add(new(VgKey, "Visibility/Graphics – model, annotation, analytical and import categories (visibility + overrides)", "V/G"));
+            list.Add(new(FiltersKey, $"Filters ({t.GetFilters().Count}) – with their overrides and visibility", "V/G"));
+        }
         foreach (var id in t.GetTemplateParameterIds())
         {
             var raw = id.Id();
@@ -128,7 +129,9 @@ public static class TemplateService
             {
                 try
                 {
-                    if (key == VgKey) report.Add(CopyCategories(doc, src, dst));
+                    if ((key == VgKey || key == FiltersKey) && !dst.AreGraphicsOverridesAllowed())
+                        report.Add(new ReportRow(dst.Name, key == VgKey ? "V/G" : "Filters", ReportResult.Warning, "this view type has no Visibility/Graphics"));
+                    else if (key == VgKey) report.Add(CopyCategories(doc, src, dst));
                     else if (key == FiltersKey) report.Add(CopyFilters(src, dst));
                     else
                     {
