@@ -31,7 +31,7 @@ public class OpenMainWindowCommand : IExternalCommand
             }
 
             _window = new MainWindow();
-            new WindowInteropHelper(_window) { Owner = commandData.Application.MainWindowHandle };
+            DocumentLink.UI.RevitOwner.Attach(_window, commandData.Application.MainWindowHandle);
             _window.Closed += (_, _) => _window = null;
             _window.Show();
             return Result.Succeeded;

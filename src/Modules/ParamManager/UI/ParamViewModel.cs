@@ -158,7 +158,12 @@ public sealed partial class ParamViewModel : ObservableObject
     partial void OnSearchChanged(string value) => RowsView.Refresh();
     partial void OnShowExistingChanged(bool value) => RowsView.Refresh();
     partial void OnCategorySearchChanged(string value) => CategoriesView.Refresh();
-    partial void OnDisciplineChanged(string value) => CategoriesView.Refresh();
+    partial void OnDisciplineChanged(string value)
+    {
+        // Rebuilding the Disciplines list makes the ComboBox push null; fall back to all instead of showing nothing.
+        if (string.IsNullOrEmpty(value)) { Discipline = "All disciplines"; return; }
+        CategoriesView.Refresh();
+    }
     partial void OnCheckedOnlyChanged(bool value) => CategoriesView.Refresh();
 
     public int PendingCount => Rows.Count(r => r.State is RowState.ToCreate or RowState.ToDuplicate or RowState.Modified or RowState.ToDelete);
@@ -181,8 +186,8 @@ public sealed partial class ParamViewModel : ObservableObject
             CategoryNodes.Clear();
             foreach (var c in lookups.Categories)
                 CategoryNodes.Add(new CategoryNode { Item = c, Toggled = OnCategoryToggled });
-            Disciplines.Clear();
-            Disciplines.Add("All disciplines");
+            // Keep "All disciplines" (item 0) so the ComboBox never loses its selection.
+            while (Disciplines.Count > 1) Disciplines.RemoveAt(1);
             foreach (var d in lookups.Categories.Select(c => c.Extra).Distinct().OrderBy(d => d)) Disciplines.Add(d);
 
             // Staged new rows survive a reload; existing rows are re-read from the model.
