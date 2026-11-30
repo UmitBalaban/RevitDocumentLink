@@ -2,7 +2,9 @@
 
 > **Kapsam genişledi (2026-11-30):** Bu repo artık beş modüllü bir suite: DocumentLink (Excel senkronu), SheetBuilder (sheet üretimi), ViewManager (view/template/hizalama), ParamManager (parametreler), FamilyManager (aileler). Genel bakış `docs/suite/00_SUITE_OVERVIEW.md`, iş planı `docs/suite/60_SUITE_MILESTONES.md`, test geri bildirimi `test-reports/`.
 >
-> Windows makinede Claude Code'a ilk mesaj: *"CLAUDE.md ve docs/suite/00 ile 60'ı oku, test-reports/ klasörüne bak, DocumentLink M0'dan başla. Her kilometre taşından sonra derle, bana test adımlarını ver, sonucu test-reports/ altına yaz ve dur."*
+> **Windows makinede ilk kurulum:** `git clone https://github.com/UmitBalaban/RevitDocumentLink.git` → klasöre girip `claude` çalıştırın. Sonraki oturumlarda klasörde `git pull`.
+>
+> Claude Code'a ilk mesaj: *"Önce git pull yap. Sonra CLAUDE.md, docs/suite/00, 60 ve 80'i oku, test-reports/ klasörüne bak, M0'dan başla. Her kilometre taşından sonra derle, testleri çalıştır, bana kısa test adımlarını ver, raporu test-reports/ altına yaz, commit edip GitHub'a push et ve dur."*
 
 ## DocumentLink — Revit ⇄ Excel parametre senkronizasyon eklentisi
 
