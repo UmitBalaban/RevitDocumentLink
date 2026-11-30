@@ -27,3 +27,5 @@
 | 23 | Parameters window: parameter table on the left, category tree as a side panel on the right (checks apply to all selected rows) instead of a separate Categories tab + popup picker. | 2026-11-30 |
 | 24 | New shared parameters go to the shared parameter file set in Revit by default (changeable in the window); a timestamped backup is written before the file is changed. | 2026-11-30 |
 | 25 | Every module window uses the Excel Sync style (custom title bar, Suite.UI theme, light/dark). | 2026-11-30 |
+| 26 | Views window: left panel = view-type list with counts + "on sheet" and set filters (not a Project Browser tree). | 2026-11-30 |
+| 27 | Name Builder opens as its own dialog with live preview (shared by Views, Sheets, Families); recipes are kept in profiles. | 2026-11-30 |
