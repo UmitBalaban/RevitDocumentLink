@@ -306,6 +306,69 @@
                         </Grid>
                     </DockPanel>
                 </TabItem>
+
+                <!-- ===== View Range (docs/suite/20 cl. 4) ===== -->
+                <TabItem Header="View Range" Style="{StaticResource SourceTab}">
+                    <Border Style="{StaticResource Panel}" Margin="0,12,0,12" DataContext="{Binding Ranges}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                        <ComboBox Width="80" ItemsSource="{Binding Planes}" SelectedItem="{Binding Plane}"/>
+                                        <ComboBox Width="70" ItemsSource="{Binding Modes}" SelectedItem="{Binding Mode}" Margin="4,0,0,0"/>
+                                        <TextBox Width="70" Text="{Binding Amount, UpdateSourceTrigger=PropertyChanged}" Margin="4,0,0,0"/>
+                                        <TextBlock Text="{Binding Unit}" VerticalAlignment="Center" Margin="4,0,8,0" Style="{StaticResource Muted}"/>
+                                        <Button Style="{StaticResource PbButton}" Content="Stage" Command="{Binding StageCommand}"
+                                                ToolTip="Change the chosen offset on the selected views (all shown views when nothing is selected)"/>
+                                        <CheckBox Content="Change templates instead" IsChecked="{Binding EditTemplates}" VerticalAlignment="Center" Margin="16,0,0,0"
+                                                  ToolTip="Views whose view range a template controls: change that template (affects all its views)"/>
+                                    </StackPanel>
+                                    <TextBox Style="{StaticResource PbSearch}" Tag="Search name, level, template" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"/>
+                                </DockPanel>
+                            </Border>
+                            <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Style="{StaticResource PbGhost}" Content="Revert" Command="{Binding RevertEditsCommand}" Margin="0,0,8,0"/>
+                                        <Button Style="{StaticResource PbPrimary}" Command="{Binding ApplyCommand}">
+                                            <TextBlock><Run Text="Apply"/><Run Text=" ("/><Run Text="{Binding PendingCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                                </DockPanel>
+                            </Border>
+                            <DataGrid x:Name="RangeGrid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
+                                      SelectionChanged="RangeGrid_SelectionChanged" FrozenColumnCount="2">
+                                <DataGrid.Resources>
+                                    <Style x:Key="LevelCombo" TargetType="ComboBox" BasedOn="{StaticResource CellCombo}">
+                                        <Setter Property="ItemsSource" Value="{Binding DataContext.Ranges.Levels, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                        <Setter Property="IsEnabled" Value="{Binding IsEditable}"/>
+                                    </Style>
+                                    <Style x:Key="OffsetBox" TargetType="TextBox">
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="TextAlignment" Value="Right"/>
+                                        <Setter Property="IsEnabled" Value="{Binding IsEditable}"/>
+                                    </Style>
+                                </DataGrid.Resources>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="View" Binding="{Binding Name}" Width="200" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding ViewType}" Width="95" IsReadOnly="True"/>
+                                    <DataGridTemplateColumn Header="Top" Width="115"><DataGridTemplateColumn.CellTemplate><DataTemplate><ComboBox Style="{StaticResource LevelCombo}" SelectedValue="{Binding TopLevel, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="offset" Width="60"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBox Style="{StaticResource OffsetBox}" Text="{Binding TopOffset, UpdateSourceTrigger=LostFocus}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Cut" Width="115"><DataGridTemplateColumn.CellTemplate><DataTemplate><ComboBox Style="{StaticResource LevelCombo}" SelectedValue="{Binding CutLevel, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="offset" Width="60"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBox Style="{StaticResource OffsetBox}" Text="{Binding CutOffset, UpdateSourceTrigger=LostFocus}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="Bottom" Width="115"><DataGridTemplateColumn.CellTemplate><DataTemplate><ComboBox Style="{StaticResource LevelCombo}" SelectedValue="{Binding BottomLevel, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="offset" Width="60"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBox Style="{StaticResource OffsetBox}" Text="{Binding BottomOffset, UpdateSourceTrigger=LostFocus}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="View depth" Width="115"><DataGridTemplateColumn.CellTemplate><DataTemplate><ComboBox Style="{StaticResource LevelCombo}" SelectedValue="{Binding DepthLevel, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="offset" Width="60"><DataGridTemplateColumn.CellTemplate><DataTemplate><TextBox Style="{StaticResource OffsetBox}" Text="{Binding DepthOffset, UpdateSourceTrigger=LostFocus}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Controlled by template" Binding="{Binding ControlledBy}" Width="*" IsReadOnly="True"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </TabItem>
             </TabControl>
         </DockPanel>
     </Border>

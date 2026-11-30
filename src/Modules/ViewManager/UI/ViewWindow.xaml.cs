@@ -22,6 +22,7 @@ public partial class ViewWindow : Window
         {
             await _vm.LoadAsync();
             await _vm.Templates.LoadAsync();
+            await _vm.Ranges.LoadAsync();
         };
         // The bottom Apply bar belongs to the Views tab; the template tabs have their own.
         Tabs.SelectionChanged += (_, e) =>
@@ -32,6 +33,7 @@ public partial class ViewWindow : Window
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SetSelection(Grid.SelectedItems.OfType<ViewRow>());
+    private void RangeGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Ranges.SetSelection(RangeGrid.SelectedItems.OfType<RangeRow>());
     private void TemplateGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Templates.SetSelection(TemplateGrid.SelectedItems.OfType<TemplateRow>());
 
     /// <summary>Double-click on the row header area / read-only cells opens the view.</summary>
@@ -51,8 +53,8 @@ public partial class ViewWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.PendingCount + _vm.Templates.PendingCount > 0 &&
-            MessageBox.Show(this, $"{_vm.PendingCount + _vm.Templates.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+        if (_vm.PendingCount + _vm.Templates.PendingCount + _vm.Ranges.PendingCount > 0 &&
+            MessageBox.Show(this, $"{_vm.PendingCount + _vm.Templates.PendingCount + _vm.Ranges.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

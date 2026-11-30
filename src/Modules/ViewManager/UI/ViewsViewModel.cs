@@ -138,9 +138,13 @@ public sealed partial class ViewsViewModel : ObservableObject
     /// <summary>View Templates + Template Transfer tabs.</summary>
     public TemplatesViewModel Templates { get; }
 
+    /// <summary>View Range tab.</summary>
+    public RangeViewModel Ranges { get; }
+
     public ViewsViewModel()
     {
         Templates = new TemplatesViewModel(() => Owner?.Invoke());
+        Ranges = new RangeViewModel(() => Owner?.Invoke());
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
     }
