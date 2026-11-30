@@ -477,8 +477,8 @@
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
                                     <DockPanel>
                                         <TextBlock DockPanel.Dock="Right" Text="{Binding CategoriesHeaderCount}" FontWeight="Normal" Style="{StaticResource Muted}"/>
-                                        <CheckBox IsChecked="{Binding AllCategoriesChecked}" IsThreeState="False" ToolTip="Check / uncheck all visible categories"/>
-                                        <TextBlock Text="Categories" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                                        <CheckBox IsChecked="{Binding AllCategoriesChecked}" IsThreeState="False" ToolTip="Check / uncheck all visible rows"/>
+                                        <TextBlock Text="{Binding SourceListTitle}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                                     </DockPanel>
                                 </Border>
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}" Padding="8,6,8,0" BorderThickness="0">
@@ -499,11 +499,21 @@
                                 <Grid>
                                     <ListBox x:Name="CategoryList" ItemsSource="{Binding CategoriesView}" Style="{StaticResource PbList}"
                                              ItemContainerStyle="{StaticResource CategoryItem}" SelectionMode="Extended"
-                                             PreviewMouseRightButtonUp="CategoryList_PreviewMouseRightButtonUp">
+                                             PreviewMouseRightButtonUp="CategoryList_PreviewMouseRightButtonUp"
+                                                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.VirtualizationMode="Recycling">
+                                        <ListBox.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,8,6,2" Style="{StaticResource Muted}"/>
+                                                    </DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ListBox.GroupStyle>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
                                                 <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Count, StringFormat={}{0:N0}}" FontSize="11" Style="{StaticResource Muted}"/>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="11" Style="{StaticResource Muted}"/>
                                                     <CheckBox IsChecked="{Binding IsChecked}"/>
                                                     <TextBlock Text="{Binding Label}" Margin="6,0,8,0" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                                                 </DockPanel>

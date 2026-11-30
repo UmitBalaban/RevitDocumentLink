@@ -1,1 +1,8 @@
-{ "Smoke_BasicArch_CountsWallsAndReadsLevelName/open": 15000, "Smoke_BasicArch_CountsWallsAndReadsLevelName/collect": 500, "Smoke_BasicArch_CountsWallsAndReadsLevelName/read": 500 }
+{
+  "Smoke_BasicArch_CountsWallsAndReadsLevelName/open": 15000,
+  "Smoke_BasicArch_CountsWallsAndReadsLevelName/collect": 500,
+  "Smoke_BasicArch_CountsWallsAndReadsLevelName/read": 500,
+  "Elements_ListTypes_GroupsTypesByCategoryWithInstanceCounts/list": 1000,
+  "Schedules_ListSchedules_FindsTheWallScheduleAndItsRows/list": 500,
+  "Schedules_ListSchedules_FindsTheWallScheduleAndItsRows/rows": 500
+}

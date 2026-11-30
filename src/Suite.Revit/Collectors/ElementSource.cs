@@ -5,10 +5,11 @@ using DocumentLink.Infrastructure;
 
 namespace DocumentLink.Core.Revit;
 
-public sealed record CategoryItem(long Id, string Name, string BuiltInName, CategoryType Type, int Count);
+/// <summary>One row of the source list: a category (Model/Annotation), a type (Elements, Group = category) or a schedule (Schedules).</summary>
+public sealed record CategoryItem(long Id, string Name, string BuiltInName, CategoryType Type, int Count, string Group = "");
 
 /// <summary>Collects elements for each source tab. Must run in API context.</summary>
-public static class ElementSource
+public static partial class ElementSource
 {
     // Groups are CategoryType.Internal and not top-level in Settings.Categories, but users expect them on the Model tab.
     private static readonly HashSet<BuiltInCategory> ModelTabExtras = new()
@@ -57,9 +58,11 @@ public static class ElementSource
     {
         var uidoc = app.ActiveUIDocument;
         var doc = uidoc.Document;
+        var typeSet = new HashSet<long>(req.TypeIds);
         IEnumerable<Element> elements = req.Tab switch
         {
-            SourceTab.Elements => req.ElementIds.Select(id => doc.GetElement(id.ToElementId())).Where(e => e is not null)!,
+            SourceTab.Elements when req.ElementIds.Count > 0 => req.ElementIds.Select(id => doc.GetElement(id.ToElementId())).Where(e => e is not null)!,
+            SourceTab.Elements => Scoped(uidoc, req.Scope).Where(e => typeSet.Contains(e.GetTypeId().Id())),
             SourceTab.Schedules => req.ScheduleIds.SelectMany(id =>
                 new FilteredElementCollector(doc, id.ToElementId()).WhereElementIsNotElementType().ToElements()),
             _ => Scoped(uidoc, req.Scope)

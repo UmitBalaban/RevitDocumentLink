@@ -23,6 +23,8 @@ public partial class CategoryRow : ObservableObject
     [ObservableProperty] private bool _isChecked;
     public string Label => $"{Item.Name}";
     public int Count => Item.Count;
+    /// <summary>Schedules are listed without a count (counting would need one collector per schedule).</summary>
+    public string CountText => Item.Count > 0 ? Item.Count.ToString("N0") : "";
 }
 
 /// <summary>Colour class of a parameter row (07_UI_V2 §2). A read-only type parameter is ReadOnly.</summary>
@@ -187,7 +189,7 @@ public partial class MainViewModel : ObservableObject
         CategoriesView.Filter = o => o is CategoryRow r &&
             (!HideUnchecked || r.IsChecked) &&
             Disciplines.Matches(r.Item.BuiltInName, DisciplineOption.Value) &&
-            (string.IsNullOrWhiteSpace(CategorySearch) || r.Item.Name.ContainsIgnoreCase(CategorySearch));
+            (string.IsNullOrWhiteSpace(CategorySearch) || r.Item.Name.ContainsIgnoreCase(CategorySearch) || r.Item.Group.ContainsIgnoreCase(CategorySearch));
 
         AvailableView = (ListCollectionView)CollectionViewSource.GetDefaultView(Available);
         AvailableView.Filter = o => o is ParamRow r && !_selectedSet.Contains(r) && MatchesSearch(r) && IsKindVisible(r.Kind);
@@ -351,7 +353,8 @@ public partial class MainViewModel : ObservableObject
         _pendingProfile = null;
         if (profile is not null) keepChecked = ProfileCategoryIds(profile);
         _categoriesTab = Tab;
-        if (Tab is not (SourceTab.Model or SourceTab.Annotation)) // TODO(M5/M6)
+        ApplySourceGrouping();
+        if (Tab is SourceTab.Spatial) // TODO(M5b)
         {
             Categories.Clear();
             EmptyText = "This tab comes in a later milestone.";
@@ -359,12 +362,17 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        await Busy("Reading categories…", async () =>
+        await Busy($"Reading {SourceListTitle.ToLowerInvariant()}…", async () =>
         {
             var tab = Tab;
-            var type = tab == SourceTab.Model ? Autodesk.Revit.DB.CategoryType.Model : Autodesk.Revit.DB.CategoryType.Annotation;
             var scope = Scope;
-            var items = await RevitTask.RunAsync(app => ElementSource.ListCategories(app, type, scope));
+            var items = await RevitTask.RunAsync(app => tab switch
+            {
+                SourceTab.Elements => ElementSource.ListTypes(app, scope),
+                SourceTab.Schedules => ElementSource.ListSchedules(app, scope),
+                SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope),
+                _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope),
+            });
             if (tab != Tab) return; // the user switched tabs meanwhile; that tab loads its own list
             Categories.Clear();
             foreach (var i in items)
@@ -418,10 +426,55 @@ public partial class MainViewModel : ObservableObject
 
         await Busy("Scanning parameters…", async () =>
         {
-            var infos = await RevitTask.RunAsync(app =>
-                ParameterScanner.Scan(app.ActiveUIDocument.Document, ElementSource.Collect(app, req)));
-            if (version == _scanVersion) ApplyScan(infos);
+            var (infos, fields) = await RevitTask.RunAsync(app =>
+            {
+                var doc = app.ActiveUIDocument.Document;
+                var i = ParameterScanner.Scan(doc, ElementSource.Collect(app, req));
+                var f = req.Tab == SourceTab.Schedules ? ElementSource.ScheduleFields(doc, req.ScheduleIds) : null;
+                return (i, f);
+            });
+            if (version != _scanVersion) return;
+            ApplyScan(infos);
+            if (fields is not null && Selected.Count == 0) SelectScheduleFields(fields);
         });
+    }
+
+    /// <summary>Schedules tab: pre-selects the schedule's fields in column order (only when nothing is selected yet).</summary>
+    private void SelectScheduleFields(List<(string BuiltIn, string Name)> fields)
+    {
+        var added = 0;
+        foreach (var (builtIn, name) in fields)
+        {
+            var match = Available
+                .Where(r => builtIn.Length > 0
+                    ? r.Info.Key.Origin == ParamOrigin.BuiltIn && r.Info.Key.Id == builtIn
+                    : r.Info.Key.Origin != ParamOrigin.BuiltIn && r.Name == name)
+                .OrderBy(r => r.Info.Key.Scope) // instance before type
+                .FirstOrDefault()
+                ?? Available.FirstOrDefault(r => r.Name == name);
+            if (match is not null && _selectedSet.Add(match)) { Selected.Add(match); added++; }
+        }
+        if (added > 0) RefreshAvailable();
+    }
+
+    // ---------- Source list per tab ----------
+
+    /// <summary>Header of the left list: what the checked rows are on this tab.</summary>
+    public string SourceListTitle => Tab switch
+    {
+        SourceTab.Elements => "Types",
+        SourceTab.Schedules => "Schedules",
+        _ => "Categories",
+    };
+
+    /// <summary>Elements and Schedules lists are grouped (by category); Model / Annotation are flat.</summary>
+    private void ApplySourceGrouping()
+    {
+        OnPropertyChanged(nameof(SourceListTitle));
+        var grouped = Tab is SourceTab.Elements or SourceTab.Schedules;
+        if (grouped == CategoriesView.GroupDescriptions.Count > 0) return;
+        if (grouped) CategoriesView.GroupDescriptions.Add(new PropertyGroupDescription("Item.Group"));
+        else CategoriesView.GroupDescriptions.Clear();
     }
 
     private void ApplyScan(List<ParamInfo> infos)
@@ -696,7 +749,7 @@ public partial class MainViewModel : ObservableObject
 
     private bool CheckExportable()
     {
-        if (Tab is not (SourceTab.Model or SourceTab.Annotation))
+        if (Tab is SourceTab.Spatial)
         {
             MessageBox.Show("Export from this tab comes in a later milestone.", "DocumentLink");
             return false;
@@ -773,7 +826,7 @@ public partial class MainViewModel : ObservableObject
                 var (plan, opts) = await RevitTask.RunAsync(app =>
                 {
                     var doc = app.ActiveUIDocument.Document;
-                    var p = ValueReader.PlanSheets(ElementSource.Collect(app, req), req.SingleSheet);
+                    var p = ElementSource.PlanSheets(app, req);
                     var o = new WorkbookOptions
                     {
                         DocumentTitle = doc.Title,
@@ -1196,7 +1249,11 @@ public partial class MainViewModel : ObservableObject
     {
         Tab = Tab,
         Scope = Scope,
+        // CategoryIds always holds the checked source rows (non-empty = something to export);
+        // on Elements / Schedules the same ids are the types / schedules.
         CategoryIds = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList(),
+        TypeIds = Tab == SourceTab.Elements ? Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList() : new List<long>(),
+        ScheduleIds = Tab == SourceTab.Schedules ? Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList() : new List<long>(),
         // greyed parameters (not on any element) are kept in the list and the profile, but not exported
         Parameters = Selected.Where(s => !s.IsMissing).Select(s => s.Info.Key).ToList(),
         SortByType = SortByType,
@@ -1207,7 +1264,8 @@ public partial class MainViewModel : ObservableObject
     {
         var cats = Categories.Where(c => c.IsChecked).ToList();
         CheckedCategoryCount = cats.Count;
-        CheckedElementCount = cats.Sum(c => c.Count);
+        // Schedules are listed without counts: show the scanned element total instead.
+        CheckedElementCount = Tab == SourceTab.Schedules && Available.Count > 0 ? Available[0].Info.Total : cats.Sum(c => c.Count);
         OnPropertyChanged(nameof(CategoriesHeaderCount));
         if (_categoriesTab == Tab) Tabs[(int)Tab].Badge = cats.Count;
 

@@ -12,12 +12,16 @@ namespace DocumentLink.Tests.Revit;
 public static class Fixtures
 {
     /// <summary>Bump when the content of basic_arch changes, so stale copies are rebuilt.</summary>
-    public const int BasicArchVersion = 1;
+    public const int BasicArchVersion = 2;
 
     public const int Levels = 3;
     public const int WallsPerLevel = 4;
     public static readonly string[] LevelNames = { "DL Level 1", "DL Level 2", "DL Level 3" };
     public const string MaterialName = "DL Test Concrete";
+    public const string WallScheduleName = "DL Wall Schedule";
+    /// <summary>Fields of the wall schedule, in column order.</summary>
+    public static readonly BuiltInParameter[] WallScheduleFields =
+        { BuiltInParameter.WALL_BASE_CONSTRAINT, BuiltInParameter.ALL_MODEL_MARK, BuiltInParameter.CURVE_ELEM_LENGTH };
 
     public static string Folder
     {
@@ -34,7 +38,7 @@ public static class Fixtures
 
     /// <summary>
     /// basic_arch.rvt: 3 levels (0 / 3.5 / 7 m), a 10 × 8 m box of 4 walls per level, one room per level,
-    /// one material, the default phases.
+    /// one material, a wall schedule (Base Constraint, Mark, Length), the default phases.
     /// </summary>
     public static string BasicArch(Application app)
     {
@@ -78,6 +82,16 @@ public static class Fixtures
                     doc.Create.NewRoom(level, new UV(Mm(5000), Mm(4000)));
 
                 Material.Create(doc, MaterialName);
+
+                var schedule = ViewSchedule.CreateSchedule(doc, new ElementId(BuiltInCategory.OST_Walls));
+                schedule.Name = WallScheduleName;
+                var available = schedule.Definition.GetSchedulableFields();
+                foreach (var bip in WallScheduleFields)
+                {
+                    var field = available.FirstOrDefault(f => f.ParameterId == new ElementId(bip));
+                    if (field is null) Assert.Inconclusive($"Wall schedule cannot show {bip}.");
+                    schedule.Definition.AddField(field);
+                }
                 t.Commit();
             }
             doc.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true });

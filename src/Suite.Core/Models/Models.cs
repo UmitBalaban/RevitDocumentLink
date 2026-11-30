@@ -153,6 +153,8 @@ public sealed class ExportRequest
     public ElementScope Scope { get; init; }
     public List<long> CategoryIds { get; init; } = new();
     public List<long> ScheduleIds { get; init; } = new();
+    /// <summary>Elements tab: checked element types; all their instances in scope are collected.</summary>
+    public List<long> TypeIds { get; init; } = new();
     public List<long> ElementIds { get; init; } = new();
     public List<ParamKey> Parameters { get; init; } = new();
     public bool SortByType { get; init; }

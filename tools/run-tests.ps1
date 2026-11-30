@@ -69,6 +69,9 @@ if (-not $SkipRevit) {
         foreach ($v in $Versions) {
             Write-Host "=== L2 Revit $v ===" -ForegroundColor Cyan
             $dir = Join-Path $results "R$v"
+            # Revit loads the installed add-in at startup, so the installed DLLs must be the ones under test.
+            dotnet build (Join-Path $root "src\Suite.App\Suite.App.csproj") -c Release -p:RevitVersion=$v -v q -nologo
+            if ($LASTEXITCODE -ne 0) { throw "Build/deploy of the add-in for Revit $v failed." }
             # Tests append TIMING lines here (the adapter does not put test output into the .trx).
             $timingFile = Join-Path $env:LOCALAPPDATA "DocumentLink\TestTimings\R$v.txt"
             Remove-Item $timingFile -ErrorAction SilentlyContinue
