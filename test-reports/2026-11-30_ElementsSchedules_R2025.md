@@ -7,9 +7,8 @@
 | # | Step | Result | Time (s) | Notes |
 |---|---|---|---|---|
 | 1-5 | Elements / Schedules lists, parameters, export | pass | fast | Owner: "exports work, runs fast" |
-| 6 | Import edited Excel from Elements / Schedules | not reported | - | |
+| 6 | Import edited Excel from Elements / Schedules, one Undo | pass | - | Owner: "all work" |
 
 ## Open issues (carry over until fixed)
-- [ ] Import from Elements / Schedules workbooks not yet confirmed by the owner.
 - [ ] M3 import and M4 profiles manual results still not reported.
 - [ ] Deploy to Revit 2024.
