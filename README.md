@@ -1,4 +1,10 @@
-# DocumentLink — Revit ⇄ Excel parametre senkronizasyon eklentisi
+# DocumentLink Suite — Revit araç paketi
+
+> **Kapsam genişledi (2026-11-30):** Bu repo artık beş modüllü bir suite: DocumentLink (Excel senkronu), SheetBuilder (sheet üretimi), ViewManager (view/template/hizalama), ParamManager (parametreler), FamilyManager (aileler). Genel bakış `docs/suite/00_SUITE_OVERVIEW.md`, iş planı `docs/suite/60_SUITE_MILESTONES.md`, test geri bildirimi `test-reports/`.
+>
+> Windows makinede Claude Code'a ilk mesaj: *"CLAUDE.md ve docs/suite/00 ile 60'ı oku, test-reports/ klasörüne bak, DocumentLink M0'dan başla. Her kilometre taşından sonra derle, bana test adımlarını ver, sonucu test-reports/ altına yaz ve dur."*
+
+## DocumentLink — Revit ⇄ Excel parametre senkronizasyon eklentisi
 
 Bu paket, DiRoots SheetLink'in **çalışma şeklini** (işlevsel davranışını) örnek alan, ama kodu, arayüz tasarımı ve ikonları tamamen özgün olan bir Revit eklentisi geliştirmek için hazırlandı. İçinde:
 
