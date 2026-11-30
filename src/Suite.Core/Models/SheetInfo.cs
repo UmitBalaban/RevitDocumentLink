@@ -71,6 +71,10 @@ public sealed class SheetChange
     public bool Delete { get; init; }
     /// <summary>True = create a new sheet (empty when <see cref="Id"/> is -1, else a copy of that sheet).</summary>
     public bool Create { get; init; }
+    /// <summary>Create a placeholder sheet (no title block, no views) instead of a real one.</summary>
+    public bool Placeholder { get; init; }
+    /// <summary>Convert: the placeholder this new sheet replaces (its number, name and parameters move over; it is deleted). -1 = none.</summary>
+    public long ReplacesPlaceholder { get; init; } = -1;
     public SheetCopyOptions Options { get; init; } = new();
     /// <summary>Number, Name, TitleBlock (type id) and parameter names → values; only these are written.</summary>
     public Dictionary<string, string> Values { get; init; } = new();

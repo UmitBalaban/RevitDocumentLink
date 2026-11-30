@@ -10,7 +10,10 @@ public sealed record SheetCopyRequest(long SourceId, int Count, string TitleBloc
 /// <summary>New sheets from a template sheet, empty sheets, or duplicates of selected sheets (docs/suite/10 cl. 1).</summary>
 public partial class SheetCopyDialog : Window
 {
-    public enum Mode { FromTemplate, Empty, Duplicate }
+    public enum Mode { FromTemplate, Empty, Duplicate, Convert }
+
+    private const string NoTemplate = "<No template – empty sheet>";
+    private List<string> AllLabels() => (_mode == Mode.Convert ? new[] { NoTemplate } : Array.Empty<string>()).Concat(_sheets.Select(Label)).ToList();
 
     private static readonly LabeledId SameAsSource = new("", "<Same as the source sheet>");
     private static SheetCopyOptions _last = new();
@@ -24,9 +27,10 @@ public partial class SheetCopyDialog : Window
         ThemeManager.Register(this);
         _mode = mode;
         _sheets = sheets;
-        TemplateList.ItemsSource = sheets.Select(Label).ToList();
+        TemplateList.ItemsSource = AllLabels();
         TemplateList.SelectionChanged += (_, _) => { if (TemplateList.SelectedItem is string s) { _chosen = s; TemplateChosen.Text = "Template: " + s; } };
         if (preselect is not null) TemplateList.SelectedItem = Label(preselect);
+        else if (mode == Mode.Convert) TemplateList.SelectedItem = NoTemplate;
         if (TemplateList.SelectedItem is not null) TemplateList.ScrollIntoView(TemplateList.SelectedItem);
         var tbs = mode == Mode.Empty ? titleBlocks.ToList() : new[] { SameAsSource }.Concat(titleBlocks).ToList();
         TitleBlockBox.ItemsSource = tbs;
@@ -37,9 +41,10 @@ public partial class SheetCopyDialog : Window
         SchedulesBox.IsChecked = _last.KeepSchedules;
         TitleValuesBox.IsChecked = _last.CopyTitleBlockValues;
         RevisionsBox.IsChecked = _last.CopyRevisions;
-        if (mode != Mode.FromTemplate) { TemplateLabel.Visibility = Visibility.Collapsed; TemplatePanel.Visibility = Visibility.Collapsed; }
+        if (mode is not (Mode.FromTemplate or Mode.Convert)) { TemplateLabel.Visibility = Visibility.Collapsed; TemplatePanel.Visibility = Visibility.Collapsed; }
+        if (mode == Mode.Convert) { CountLabel.Visibility = Visibility.Collapsed; CountBox.Visibility = Visibility.Collapsed; }
         if (mode == Mode.Empty) { ViewsLabel.Visibility = Visibility.Collapsed; ViewsBox.Visibility = Visibility.Collapsed; Options.Visibility = Visibility.Collapsed; }
-        Loaded += (_, _) => (mode == Mode.FromTemplate ? (UIElement)TemplateSearch : CountBox).Focus();
+        Loaded += (_, _) => (mode is Mode.FromTemplate or Mode.Convert ? (UIElement)TemplateSearch : CountBox).Focus();
     }
 
     private static string Label(SheetInfo s) => $"{s.Number} - {s.Name}";
@@ -50,7 +55,7 @@ public partial class SheetCopyDialog : Window
     private void TemplateSearch_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
     {
         var q = TemplateSearch.Text.Trim();
-        TemplateList.ItemsSource = _sheets.Select(Label).Where(l => q.Length == 0 || l.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+        TemplateList.ItemsSource = AllLabels().Where(l => q.Length == 0 || l.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
         if (_chosen is not null) TemplateList.SelectedItem = _chosen;
         if (TemplateList.SelectedItem is null && TemplateList.Items.Count == 1) TemplateList.SelectedIndex = 0;
     }
@@ -69,13 +74,15 @@ public partial class SheetCopyDialog : Window
     {
         string? error = null;
         long source = -1;
-        if (_mode == Mode.FromTemplate)
+        if (_mode == Mode.Convert && _chosen == NoTemplate) source = -1;
+        else if (_mode is Mode.FromTemplate or Mode.Convert)
         {
             var hit = _sheets.FirstOrDefault(s => Label(s) == _chosen);
             if (hit is null) error = "Pick the template sheet from the list.";
             else source = hit.Id;
         }
-        if (!int.TryParse(CountBox.Text.Trim(), out var count) || count < 1 || count > 500) error ??= "Number of sheets: 1 to 500.";
+        var count = 1;
+        if (_mode != Mode.Convert && (!int.TryParse(CountBox.Text.Trim(), out count) || count < 1 || count > 500)) error ??= "Number of sheets: 1 to 500.";
         if (error is not null) { Error.Text = error; Error.Visibility = Visibility.Visible; return; }
 
         var views = ViewCopy.All.FirstOrDefault(v => ViewCopy.Label(v) == (string?)ViewsBox.SelectedItem) ?? ViewCopy.WithDetailing;

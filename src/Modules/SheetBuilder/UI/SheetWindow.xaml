@@ -28,6 +28,7 @@
                     <DataTrigger Binding="{Binding State}" Value="Error"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
                 </Style.Triggers>
             </Style>
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
             <Style x:Key="CellCombo" TargetType="ComboBox">
                 <Setter Property="BorderThickness" Value="0"/>
                 <Setter Property="Background" Value="Transparent"/>
@@ -73,7 +74,7 @@
 
             <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Background="Transparent" Padding="0" Margin="12,8,12,0">
                 <TabItem Header="Sheets" Style="{StaticResource SourceTab}">
-                    <Grid Margin="0,12,0,12">
+                    <Grid x:Name="SheetsContent" Margin="0,12,0,12">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="240" MinWidth="180" MaxWidth="420"/>
                             <ColumnDefinition Width="8"/>
@@ -84,7 +85,7 @@
                         <Border Style="{StaticResource Panel}">
                             <DockPanel>
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
-                                    <TextBlock Text="Title blocks" ToolTip="Tick title block types to show only their sheets; nothing ticked = all"/>
+                                    <TextBlock Text="{Binding PanelTitle}" ToolTip="Tick title block types to show only their sheets; nothing ticked = all"/>
                                 </Border>
                                 <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
                                     <StackPanel>
@@ -122,10 +123,12 @@
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
                                     <DockPanel>
                                         <WrapPanel DockPanel.Dock="Left" Orientation="Horizontal">
-                                            <Button Style="{StaticResource PbButton}" Content="New from template…" Command="{Binding NewFromTemplateCommand}" Margin="0,0,4,0"
+                                            <Button Style="{StaticResource PbButton}" Content="New from template…" Command="{Binding NewFromTemplateCommand}" Margin="0,0,4,0" Visibility="{Binding IsSheets, Converter={StaticResource BoolToVis}}"
                                                     ToolTip="Copies of a template sheet: its views (duplicated), legends, schedules and title block"/>
                                             <Button Style="{StaticResource PbButton}" Content="New empty…" Command="{Binding NewEmptyCommand}" Margin="0,0,4,0"/>
                                             <Button Style="{StaticResource PbButton}" Content="Duplicate…" Command="{Binding DuplicateCommand}" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Convert to sheets…" Command="{Binding ConvertToSheetsCommand}" Margin="0,0,4,0" Visibility="{Binding IsPlaceholders, Converter={StaticResource BoolToVis}}"
+                                                    ToolTip="The selected placeholders become real sheets (same number, name and values), from a template sheet or empty"/>
                                             <Button Style="{StaticResource PbButton}" Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,12,0"
                                                     ToolTip="Mark the selected sheets for deletion (click again to unmark)"/>
                                             <Button Style="{StaticResource PbButton}" Content="Renumber…" Command="{Binding RenumberCommand}" Margin="0,0,4,0"
@@ -134,12 +137,15 @@
                                             <Button Style="{StaticResource PbButton}" Content="Build numbers…" Command="{Binding BuildNumbersCommand}" Margin="0,0,4,0"
                                                     ToolTip="Fields + text + counter, in table order"/>
                                             <Button Style="{StaticResource PbButton}" Content="Build names…" Command="{Binding BuildNamesCommand}" Margin="0,0,12,0"/>
-                                            <ComboBox Width="190" ItemsSource="{Binding Lookups.TitleBlocks}" SelectedValuePath="Id" DisplayMemberPath="Label"
+                                            <ComboBox Width="190" ItemsSource="{Binding Lookups.TitleBlocks}" SelectedValuePath="Id" DisplayMemberPath="Label" Visibility="{Binding IsSheets, Converter={StaticResource BoolToVis}}"
                                                       SelectedValue="{Binding BatchTitleBlock}" ToolTip="Title block to set on the selected sheets (&lt;None&gt; removes it)"/>
-                                            <Button Style="{StaticResource PbButton}" Content="Set title block" Command="{Binding SetTitleBlockCommand}" Margin="4,0,12,0"/>
+                                            <Button Style="{StaticResource PbButton}" Content="Set title block" Command="{Binding SetTitleBlockCommand}" Margin="4,0,12,0" Visibility="{Binding IsSheets, Converter={StaticResource BoolToVis}}"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Columns…" Command="{Binding ChooseColumnsCommand}" Margin="0,0,4,0"
                                                     ToolTip="Add sheet parameters as columns"/>
-                                            <Button Style="{StaticResource PbGhost}" Content="Open" Command="{Binding OpenSheetCommand}" ToolTip="Open the selected sheet in Revit"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Export Excel…" Command="{Binding ExportExcelCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Shown rows with number, name, title block and parameter columns; rows without Element Id become new ones on import"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Import Excel…" Command="{Binding ImportExcelCommand}" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Open" Command="{Binding OpenSheetCommand}" ToolTip="Open the selected sheet in Revit" Visibility="{Binding IsSheets, Converter={StaticResource BoolToVis}}"/>
                                         </WrapPanel>
                                         <TextBox Style="{StaticResource PbSearch}" Tag="Search number, name" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"
                                                  VerticalAlignment="Top" MinWidth="160"/>
@@ -151,7 +157,8 @@
                                         <ContextMenu>
                                             <MenuItem Header="Open sheet" Command="{Binding OpenSheetCommand}"/>
                                             <MenuItem Header="Duplicate…" Command="{Binding DuplicateCommand}"/>
-                                            <MenuItem Header="New sheets from this template…" Command="{Binding NewFromTemplateCommand}"/>
+                                            <MenuItem Header="New sheets from this template…" Command="{Binding NewFromTemplateCommand}" Visibility="{Binding IsSheets, Converter={StaticResource BoolToVis}}"/>
+                                            <MenuItem Header="Convert to sheets…" Command="{Binding ConvertToSheetsCommand}" Visibility="{Binding IsPlaceholders, Converter={StaticResource BoolToVis}}"/>
                                             <Separator/>
                                             <MenuItem Header="Delete" Command="{Binding DeleteCommand}"/>
                                             <MenuItem Header="Add to set…" Command="{Binding AddToSetCommand}"/>
@@ -172,17 +179,17 @@
                                                 </StackPanel>
                                             </DataGridTextColumn.Header>
                                         </DataGridTextColumn>
-                                        <DataGridTemplateColumn Header="Title block" Width="220" SortMemberPath="TitleBlock">
+                                        <DataGridTemplateColumn x:Name="TitleBlockColumn" Header="Title block" Width="220" SortMemberPath="TitleBlock">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate><ComboBox Style="{StaticResource CellCombo}" ItemsSource="{Binding DataContext.Lookups.TitleBlocks, RelativeSource={RelativeSource AncestorType=Window}}" SelectedValue="{Binding TitleBlock, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTemplateColumn Header="Views" Width="55" SortMemberPath="Views">
+                                        <DataGridTemplateColumn x:Name="ViewsColumn" Header="Views" Width="55" SortMemberPath="Views">
                                             <DataGridTemplateColumn.CellTemplate>
                                                 <DataTemplate><TextBlock Text="{Binding Views}" ToolTip="{Binding ViewNames}" Padding="4,0"/></DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Revisions" Binding="{Binding Revisions}" Width="90" IsReadOnly="True"/>
+                                        <DataGridTextColumn x:Name="RevisionsColumn" Header="Revisions" Binding="{Binding Revisions}" Width="90" IsReadOnly="True"/>
                                         <!-- parameter columns are inserted here by the window -->
                                         <DataGridTextColumn x:Name="ErrorColumn" Header="Error" Binding="{Binding Error}" Width="*" MinWidth="120" IsReadOnly="True"/>
                                     </DataGrid.Columns>
@@ -331,7 +338,8 @@
                         </DockPanel>
                     </Border>
                 </TabItem>
-                <TabItem Header="Placeholders" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S4"/>
+                <!-- ===== Placeholders (docs/suite/10 cl. 4): the Sheets tab content is moved here and bound to the placeholder model ===== -->
+                <TabItem x:Name="PlaceholdersTab" Header="Placeholders" Style="{StaticResource SourceTab}"/>
             </TabControl>
         </DockPanel>
     </Border>

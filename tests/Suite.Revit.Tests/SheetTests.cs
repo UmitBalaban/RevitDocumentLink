@@ -187,3 +187,64 @@ public class SheetTests
         finally { doc.Close(false); }
     }
 }
+
+/// <summary>Placeholders (S4): create, duplicate, convert with a template and empty; values carried over, placeholders removed.</summary>
+public class PlaceholderTests
+{
+    private Application _app = null!;
+
+    [OneTimeSetUp]
+    public void Setup(UIApplication uiapp) => _app = uiapp.Application;
+
+    [Test]
+    public void Placeholders_CreateDuplicateConvert()
+    {
+        var doc = _app.OpenDocumentFile(new ViewTestsFixture(_app).Path);
+        try
+        {
+            ViewSheet template;
+            using (var t = new Transaction(doc, "template"))
+            {
+                t.Start();
+                template = ViewSheet.Create(doc, ElementId.InvalidElementId);
+                template.SheetNumber = "T-1";
+                var plan = new FilteredElementCollector(doc).OfClass(typeof(ViewPlan)).Cast<ViewPlan>().First(v => !v.IsTemplate && v.Name == "DL View 050");
+                Viewport.Create(doc, template.Id, plan.Id, new XYZ(1, 1, 0));
+                t.Commit();
+            }
+            string Errors(List<ReportRow> r) => string.Join("\n", r.Where(x => x.Result != ReportResult.Ok).Select(x => $"{x.Item} {x.Action}: {x.Message}"));
+
+            var create = new[] { "P-1", "P-2", "P-3" }.Select(n => new SheetChange
+            {
+                Create = true, Placeholder = true, Values = { [SheetProps.Number] = n, [SheetProps.Name] = "Name " + n },
+            }).ToList();
+            create[0].Values["Drawn By"] = "UB";
+            Assert.That(Errors(SheetService.Apply(doc, create)), Is.Empty);
+            var all = SheetService.ReadSheets(doc, new[] { "Drawn By" });
+            var p1 = all.Single(s => s.Number == "P-1");
+            Assert.That(p1.IsPlaceholder, Is.True);
+            Assert.That(p1.Params["Drawn By"], Is.EqualTo("UB"));
+
+            var dup = new SheetChange { Id = p1.Id, Create = true, Placeholder = true, Values = { [SheetProps.Number] = "P-4", [SheetProps.Name] = "Name P-1" } };
+            var p2 = all.Single(s => s.Number == "P-2");
+            var convert = new List<SheetChange>
+            {
+                dup,
+                new() { Id = template.Id.Id(), Create = true, ReplacesPlaceholder = p1.Id, Values = { [SheetProps.Number] = "P-1", [SheetProps.Name] = "Name P-1" } },
+                new() { Id = -1, Create = true, ReplacesPlaceholder = p2.Id, Values = { [SheetProps.Number] = "P-2", [SheetProps.Name] = "Name P-2", [SheetProps.TitleBlock] = "-1" } },
+            };
+            Assert.That(Errors(SheetService.Apply(doc, convert)), Is.Empty);
+
+            var after = SheetService.ReadSheets(doc, new[] { "Drawn By" });
+            var s1 = after.Single(s => s.Number == "P-1");
+            Assert.That(s1.IsPlaceholder, Is.False, "P-1 is a real sheet now");
+            Assert.That(s1.Name, Is.EqualTo("Name P-1"));
+            Assert.That(s1.Views, Has.Count.EqualTo(1), "template view copied");
+            Assert.That(s1.Params["Drawn By"], Is.EqualTo("UB"), "placeholder value carried over");
+            Assert.That(after.Single(s => s.Number == "P-2").IsPlaceholder, Is.False);
+            Assert.That(after.Where(s => s.IsPlaceholder).Select(s => s.Number).OrderBy(n => n), Is.EqualTo(new[] { "P-3", "P-4" }));
+            Assert.That(after.Any(s => s.Id == p1.Id || s.Id == p2.Id), Is.False, "converted placeholders deleted");
+        }
+        finally { doc.Close(false); }
+    }
+}

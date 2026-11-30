@@ -67,6 +67,14 @@ public class SheetUiTests
         Assert.That(w.Width, Is.EqualTo(Math.Max(w.MinWidth, Math.Round(work.Width * DocumentLink.UI.WindowFit.Share))).Within(1), "width fits the screen");
         Assert.That(w.Height, Is.LessThanOrEqualTo(work.Height + 1), "height fits the screen");
         Assert.That(w.Left, Is.GreaterThanOrEqualTo(work.Left - 1), "on screen");
+        // Placeholders tab: the shared sheet table moves there, title block / views / revisions columns hide.
+        ((System.Windows.Controls.TabControl)w.FindName("Tabs")).SelectedIndex = 3;
+        var content = (System.Windows.FrameworkElement)w.FindName("SheetsContent");
+        Assert.That(content.Parent, Is.SameAs(w.FindName("PlaceholdersTab")), "table shown in the Placeholders tab");
+        Assert.That(((System.Windows.Controls.DataGridColumn)w.FindName("TitleBlockColumn")).Visibility, Is.EqualTo(System.Windows.Visibility.Collapsed));
+        Assert.That(((DocumentLink.SheetBuilder.UI.SheetsViewModel)content.DataContext).IsPlaceholders, Is.True);
+        ((System.Windows.Controls.TabControl)w.FindName("Tabs")).SelectedIndex = 0;
+        Assert.That(((DocumentLink.SheetBuilder.UI.SheetsViewModel)content.DataContext).IsPlaceholders, Is.False, "back to sheets");
         w.Close();
         var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
         var tbs = new List<DocumentLink.Core.Models.LabeledId> { new("-1", "<None>"), new("5", "A1 : A1") };

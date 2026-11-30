@@ -33,8 +33,13 @@ public sealed class SheetRow : StagedRow
         Init(SheetProps.Name, info.Name);
         Init(SheetProps.TitleBlock, info.TitleBlockTypeId.ToString());
         foreach (var kv in info.Params) Init(P + kv.Key, kv.Value);
-        PropertyChanged += (_, e) => { if (e.PropertyName == nameof(State)) Raise(nameof(StateGlyph)); };
+        PropertyChanged += (_, e) => { if (e.PropertyName is nameof(State) or nameof(Convert)) Raise(nameof(StateGlyph)); };
     }
+
+    /// <summary>Placeholder staged to become a real sheet: "templateId|titleBlockId" (template -1 = empty sheet; title block "" = template's).</summary>
+    public string? Convert { get => Get<string>(); set => Set(value); }
+    public bool IsConverting => !string.IsNullOrEmpty(Convert);
+    public SheetCopyOptions ConvertOptions { get; set; } = new();
 
     public string? Number { get => Get<string>(); set => Set(value); }
     public string? Name { get => Get<string>(); set => Set(value); }
@@ -42,7 +47,7 @@ public sealed class SheetRow : StagedRow
     public string Views => Info.Views.Count == 0 ? "" : Info.Views.Count.ToString();
     public string ViewNames => string.Join("\n", Info.Views);
     public string Revisions => Info.Revisions;
-    public string StateGlyph => State switch
+    public string StateGlyph => IsConverting && State != RowState.Error && State != RowState.ToDelete ? "→" : State switch
     {
         RowState.ToCreate or RowState.ToDuplicate => "+",
         RowState.Modified => "✎",
@@ -75,10 +80,24 @@ public sealed class SheetRow : StagedRow
 
     public SheetChange ToChange()
     {
-        var c = new SheetChange { Id = IsNew ? SourceId : Info.Id, Create = IsNew, Delete = State == RowState.ToDelete, Options = Options };
+        if (IsConverting && State != RowState.ToDelete)
+        {
+            var parts = Convert!.Split('|');
+            var cv = new SheetChange { Id = long.Parse(parts[0]), Create = true, ReplacesPlaceholder = Info.Id, Options = ConvertOptions };
+            cv.Values[SheetProps.Number] = Number ?? "";
+            cv.Values[SheetProps.Name] = Name ?? "";
+            if (parts.Length > 1 && parts[1].Length > 0) cv.Values[SheetProps.TitleBlock] = parts[1];
+            foreach (var kv in Info.Params)
+                if (!Info.ReadOnly.Contains(kv.Key) && (this[kv.Key] ?? "") is { Length: > 0 } v) cv.Values[kv.Key] = v;
+            return cv;
+        }
+        var c = new SheetChange
+        {
+            Id = IsNew ? SourceId : Info.Id, Create = IsNew, Placeholder = IsNew && Info.IsPlaceholder, Delete = State == RowState.ToDelete, Options = Options,
+        };
         if (IsNew || Number != Info.Number) c.Values[SheetProps.Number] = Number ?? "";
         if (IsNew || Name != Info.Name) c.Values[SheetProps.Name] = Name ?? "";
-        if (TitleBlock != Info.TitleBlockTypeId.ToString() || IsNew && SourceId < 0) c.Values[SheetProps.TitleBlock] = TitleBlock ?? "-1";
+        if (!Info.IsPlaceholder && (TitleBlock != Info.TitleBlockTypeId.ToString() || IsNew && SourceId < 0)) c.Values[SheetProps.TitleBlock] = TitleBlock ?? "-1";
         foreach (var kv in Info.Params)
         {
             if (Info.ReadOnly.Contains(kv.Key)) continue;
@@ -105,9 +124,18 @@ public sealed partial class SheetsViewModel : ObservableObject
     private const string NoTitleBlock = "-1";
     private List<SheetRow> _selected = new();
     private List<NamedSet> _sets = new();
-    private HashSet<string> _placeholderNumbers = new();
+    /// <summary>Numbers of the other kind (placeholders in the Sheets tab, real sheets in the Placeholders tab): Revit keeps all numbers unique.</summary>
+    private HashSet<string> _otherNumbers = new();
     private NameRecipe? _lastNumberRecipe, _lastNameRecipe;
-    private static List<string> _columns = new();
+    private static readonly List<string>[] RememberedColumns = { new(), new() };
+    private List<string> _columns;
+
+    /// <summary>True = Placeholders tab (docs/suite/10 cl. 4): placeholder sheets, no title blocks or views.</summary>
+    public bool IsPlaceholders { get; }
+    public bool IsSheets => !IsPlaceholders;
+    public string PanelTitle => IsPlaceholders ? "Placeholders (no title blocks)" : "Title blocks";
+    /// <summary>Raised after an Apply (the other tab reloads: converted placeholders are sheets now).</summary>
+    public event Action? Applied;
 
     public ObservableCollection<SheetRow> Rows { get; } = new();
     public ICollectionView RowsView { get; }
@@ -133,10 +161,12 @@ public sealed partial class SheetsViewModel : ObservableObject
     /// <summary>Revisions tab.</summary>
     public RevisionsViewModel Revisions { get; }
 
-    public SheetsViewModel()
+    public SheetsViewModel(bool placeholders = false)
     {
-        SheetViews = new SheetViewsViewModel(() => Owner?.Invoke());
-        Revisions = new RevisionsViewModel(() => Owner?.Invoke());
+        IsPlaceholders = placeholders;
+        _columns = RememberedColumns[placeholders ? 1 : 0].ToList();
+        SheetViews = placeholders ? null! : new SheetViewsViewModel(() => Owner?.Invoke());
+        Revisions = placeholders ? null! : new RevisionsViewModel(() => Owner?.Invoke());
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
         RowsView.SortDescriptions.Clear();
@@ -176,13 +206,13 @@ public sealed partial class SheetsViewModel : ObservableObject
             Lookups = lookups;
             _sets = sets;
             _columns = columns.Where(lookups.Parameters.Contains).ToList();
-            _placeholderNumbers = sheets.Where(s => s.IsPlaceholder).Select(s => s.Number).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            _otherNumbers = sheets.Where(s => s.IsPlaceholder != IsPlaceholders).Select(s => s.Number).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var keep = TitleBlocks.Where(t => t.IsChecked).Select(t => t.Id).ToHashSet();
             Rows.Clear();
-            var real = sheets.Where(s => !s.IsPlaceholder).ToList();
+            var real = sheets.Where(s => s.IsPlaceholder == IsPlaceholders).ToList();
             foreach (var s in real) Track(new SheetRow(RowState.Existing, s));
             TitleBlocks.Clear();
-            foreach (var g in real.GroupBy(s => s.TitleBlockTypeId).OrderBy(g => g.First().TitleBlock))
+            foreach (var g in real.Where(_ => IsSheets).GroupBy(s => s.TitleBlockTypeId).OrderBy(g => g.First().TitleBlock))
             {
                 var n = new TitleBlockNode { Id = g.Key.ToString(), Label = g.Key < 0 ? "<No title block>" : g.First().TitleBlock, Count = g.Count(), IsChecked = keep.Contains(g.Key.ToString()) };
                 n.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(TitleBlockNode.IsChecked)) RowsView.Refresh(); };
@@ -190,7 +220,7 @@ public sealed partial class SheetsViewModel : ObservableObject
             }
             RefreshSetNames();
             ColumnsChanged?.Invoke();
-            Status = $"{real.Count} sheets · {sheets.Count - real.Count} placeholders · {lookups.TitleBlocks.Count - 1} title block types";
+            Status = IsPlaceholders ? $"{real.Count} placeholders · {sheets.Count - real.Count} sheets" : $"{real.Count} sheets · {sheets.Count - real.Count} placeholders · {lookups.TitleBlocks.Count - 1} title block types";
         }
         catch (Exception ex) { Fail("Reading sheets failed", ex); }
         finally { IsBusy = false; }
@@ -216,7 +246,7 @@ public sealed partial class SheetsViewModel : ObservableObject
             if (r.State == RowState.ToDelete || r.State == RowState.Existing && !r.IsModified && r.Error.Length == 0) { r.Error = ""; continue; }
             var n = r.Number ?? "";
             var e = n.Trim().Length == 0 ? "sheet number is empty" : NameRules.Check(n);
-            if (e.Length == 0 && (dupes.Contains(n) || _placeholderNumbers.Contains(n) && (r.IsNew || n != r.Info.Number))) e = $"sheet number {n} is used twice";
+            if (e.Length == 0 && (dupes.Contains(n) || _otherNumbers.Contains(n) && (r.IsNew || n != r.Info.Number))) e = $"sheet number {n} is used twice";
             if (e.Length == 0) e = NameRules.Check(r.Name);
             r.Error = e;
         }
@@ -224,7 +254,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     }
 
     private HashSet<string> TakenNumbers() =>
-        new(Rows.Select(r => r.Number ?? "").Concat(Rows.Select(r => r.Info.Number)).Concat(_placeholderNumbers), StringComparer.OrdinalIgnoreCase);
+        new(Rows.Select(r => r.Number ?? "").Concat(Rows.Select(r => r.Info.Number)).Concat(_otherNumbers), StringComparer.OrdinalIgnoreCase);
 
     // ---------- New / duplicate / delete ----------
 
@@ -242,20 +272,42 @@ public sealed partial class SheetsViewModel : ObservableObject
     [RelayCommand]
     private void NewEmpty()
     {
-        var req = SheetCopyDialog.Ask(Owner?.Invoke(), SheetCopyDialog.Mode.Empty, "New empty sheets", Array.Empty<SheetInfo>(), TitleBlockChoices);
-        if (req is null) return;
-        var numbers = SheetNumbers.Next(Rows.Where(r => !r.IsNew).Select(r => r.Info.Number).LastOrDefault() ?? "", req.Count, TakenNumbers());
-        foreach (var n in numbers)
+        var count = 0;
+        var titleBlock = "";
+        if (IsPlaceholders) count = AskCount("New placeholders", "How many placeholder sheets?");
+        else
         {
-            var tb = TitleBlockChoices.FirstOrDefault(t => t.Id == req.TitleBlock);
+            var req = SheetCopyDialog.Ask(Owner?.Invoke(), SheetCopyDialog.Mode.Empty, "New empty sheets", Array.Empty<SheetInfo>(), TitleBlockChoices);
+            if (req is not null) (count, titleBlock) = (req.Count, req.TitleBlock);
+        }
+        if (count == 0) return;
+        AddNew(SheetNumbers.Next(Rows.Where(r => !r.IsNew).Select(r => r.Info.Number).LastOrDefault() ?? "", count, TakenNumbers()), "Unnamed", titleBlock, null);
+    }
+
+    /// <summary>New empty sheets (or placeholders) with the given numbers; null params = empty.</summary>
+    private void AddNew(IEnumerable<string> numbers, string name, string titleBlock, Dictionary<string, string>? values)
+    {
+        var n = 0;
+        foreach (var number in numbers)
+        {
+            var tb = TitleBlockChoices.FirstOrDefault(t => t.Id == titleBlock);
             Track(new SheetRow(RowState.ToCreate, new SheetInfo
             {
-                Number = n, Name = "Unnamed", TitleBlockTypeId = long.TryParse(req.TitleBlock, out var id) ? id : -1, TitleBlock = tb?.Label ?? "",
-                Params = _columns.ToDictionary(c => c, _ => ""),
+                Number = number, Name = name, IsPlaceholder = IsPlaceholders,
+                TitleBlockTypeId = !IsPlaceholders && long.TryParse(titleBlock, out var id) ? id : -1, TitleBlock = tb?.Label ?? "",
+                Params = _columns.ToDictionary(c => c, c => values is not null && values.TryGetValue(c, out var v) ? v : ""),
             }));
+            n++;
         }
         Revalidate();
-        Status = $"{numbers.Count} empty sheets staged.";
+        Status = $"{n} new {(IsPlaceholders ? "placeholders" : "sheets")} staged.";
+    }
+
+    private int AskCount(string heading, string message)
+    {
+        var text = ChoiceDialog.AskText(Owner?.Invoke(), heading, message, "1", "Stage",
+            s => int.TryParse(s, out var n) && n is >= 1 and <= 500 ? null : "1 to 500.");
+        return text is null ? 0 : int.Parse(text);
     }
 
     [RelayCommand]
@@ -263,9 +315,94 @@ public sealed partial class SheetsViewModel : ObservableObject
     {
         var sources = _selected.Where(r => !r.IsNew).ToList();
         if (sources.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select the sheets to duplicate.", "DocumentLink"); return; }
+        if (IsPlaceholders)
+        {
+            var count = AskCount($"Duplicate {sources.Count} placeholders", "Copies of each placeholder:");
+            if (count == 0) return;
+            foreach (var s in sources) Stage(s, new SheetCopyRequest(s.Info.Id, count, "", new SheetCopyOptions()), RowState.ToDuplicate);
+            return;
+        }
         var req = SheetCopyDialog.Ask(Owner?.Invoke(), SheetCopyDialog.Mode.Duplicate, $"Duplicate {sources.Count} sheets", Array.Empty<SheetInfo>(), TitleBlockChoices);
         if (req is null) return;
         foreach (var s in sources) Stage(s, req with { SourceId = s.Info.Id }, RowState.ToDuplicate);
+    }
+
+    /// <summary>Real sheets to pick a template from when converting placeholders (set by the window from the Sheets tab).</summary>
+    public Func<IReadOnlyList<SheetInfo>>? TemplateSheets { get; set; }
+
+    /// <summary>Stages the selected placeholders to become real sheets (same number, name and values), from a template or empty.</summary>
+    [RelayCommand]
+    private void ConvertToSheets()
+    {
+        var rows = _selected.Where(r => !r.IsNew && r.State != RowState.ToDelete).ToList();
+        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select the placeholders to convert.", "DocumentLink"); return; }
+        var req = SheetCopyDialog.Ask(Owner?.Invoke(), SheetCopyDialog.Mode.Convert, $"Convert {rows.Count} placeholders to sheets", TemplateSheets?.Invoke() ?? Array.Empty<SheetInfo>(), TitleBlockChoices);
+        if (req is null) return;
+        foreach (var r in rows) { r.ConvertOptions = req.Options; r.Convert = $"{req.SourceId}|{req.TitleBlock}"; }
+        Status = $"{rows.Count} placeholders staged to become sheets (→). Apply creates them and removes the placeholders.";
+    }
+
+    // ---------- Excel ----------
+
+    private string ExcelSheetName => IsPlaceholders ? "Placeholders" : "Sheets";
+
+    [RelayCommand]
+    private void ExportExcel()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = $"{ExcelSheetName}.xlsx" };
+        if (dlg.ShowDialog(Owner?.Invoke()) != true) return;
+        try
+        {
+            var rows = RowsView.Cast<SheetRow>().Where(r => r.State != RowState.ToDelete).Select(r => new Core.Excel.SheetTableRow
+            {
+                Id = r.IsNew ? null : r.Info.Id, Number = r.Number ?? "", Name = r.Name ?? "",
+                TitleBlock = IsPlaceholders ? null : TitleBlockChoices.FirstOrDefault(t => t.Id == r.TitleBlock)?.Label ?? "<None>",
+                Params = _columns.ToDictionary(c => c, c => r[c] ?? ""),
+            });
+            Core.Excel.SheetTableExcel.Write(dlg.FileName, ExcelSheetName, rows, _columns, IsPlaceholders ? null : TitleBlockChoices.Select(t => t.Label).ToList());
+            Status = $"Exported to {System.IO.Path.GetFileName(dlg.FileName)}. Edit numbers, names and values; rows without Element Id become new {(IsPlaceholders ? "placeholders" : "sheets")}.";
+        }
+        catch (Exception ex) { Fail("Export failed", ex); }
+    }
+
+    [RelayCommand]
+    private void ImportExcel()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx" };
+        if (dlg.ShowDialog(Owner?.Invoke()) != true) return;
+        try
+        {
+            var report = new List<ReportRow>();
+            int changed = 0, added = 0;
+            foreach (var x in Core.Excel.SheetTableExcel.Read(dlg.FileName, ExcelSheetName))
+            {
+                string? tbId = null;
+                if (!IsPlaceholders && x.TitleBlock is { Length: > 0 } tbLabel)
+                {
+                    tbId = TitleBlockChoices.FirstOrDefault(t => t.Label.Equals(tbLabel, StringComparison.OrdinalIgnoreCase))?.Id;
+                    if (tbId is null) report.Add(new ReportRow(x.Number, "title block", ReportResult.Warning, $"'{tbLabel}' is not a title block type in the model – kept as it was"));
+                }
+                if (x.Id is null)
+                {
+                    AddNew(new[] { x.Number }, x.Name, tbId ?? "-1", x.Params);
+                    added++;
+                    continue;
+                }
+                var r = Rows.FirstOrDefault(row => !row.IsNew && row.Info.Id == x.Id);
+                if (r is null) { report.Add(new ReportRow(x.Number, "import", ReportResult.Error, $"no {(IsPlaceholders ? "placeholder" : "sheet")} with Element Id {x.Id} – row skipped")); continue; }
+                var before = r.IsModified;
+                if (x.Number.Length > 0) r.Number = x.Number;
+                if (!NameLocked) r.Name = x.Name;
+                if (tbId is not null) r.TitleBlock = tbId;
+                foreach (var c in _columns) if (x.Params.TryGetValue(c, out var v) && r.HasParam(c)) r[c] = v;
+                if (r.IsModified && !before) changed++;
+            }
+            Revalidate();
+            report.Add(new ReportRow("Import", "staged", ReportResult.Ok, $"{changed} changed, {added} new"));
+            ReportWindow.Open(Owner?.Invoke(), $"{ExcelSheetName} – Excel import", report);
+            Status = $"Imported: {changed} changed, {added} new, {report.Count(r => r.Result == ReportResult.Error)} rows skipped.";
+        }
+        catch (Exception ex) { Fail("Import failed", ex); }
     }
 
     /// <summary>Stages <c>req.Count</c> copies of <paramref name="source"/>: next free numbers, same name, same parameter values.</summary>
@@ -277,7 +414,7 @@ public sealed partial class SheetsViewModel : ObservableObject
         {
             var info = new SheetInfo
             {
-                Number = n, Name = source.Name ?? "", TitleBlockTypeId = tbId,
+                Number = n, Name = source.Name ?? "", TitleBlockTypeId = tbId, IsPlaceholder = source.Info.IsPlaceholder,
                 TitleBlock = TitleBlockChoices.FirstOrDefault(x => x.Id == tbId.ToString())?.Label ?? "",
                 Views = source.Info.Views.ToList(),
                 Params = _columns.ToDictionary(c => c, c => source[c] ?? ""),
@@ -362,6 +499,8 @@ public sealed partial class SheetsViewModel : ObservableObject
         if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the sheets; {PendingCount} staged changes are lost. Continue?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _columns = chosen;
+        RememberedColumns[IsPlaceholders ? 1 : 0].Clear();
+        RememberedColumns[IsPlaceholders ? 1 : 0].AddRange(chosen);
         await LoadAsync();
     }
 
@@ -518,8 +657,9 @@ public sealed partial class SheetsViewModel : ObservableObject
         catch (Exception ex) { Fail("Apply failed", ex); }
         finally { IsBusy = false; }
         await LoadAsync();
-        if (SheetViews.PendingCount == 0) await SheetViews.LoadAsync(); // new or deleted sheets show up there too
-        if (Revisions.PendingCount == 0) await Revisions.LoadAsync();
+        Applied?.Invoke();
+        if (IsSheets && SheetViews.PendingCount == 0) await SheetViews.LoadAsync(); // new or deleted sheets show up there too
+        if (IsSheets && Revisions.PendingCount == 0) await Revisions.LoadAsync();
     }
 
     private void Fail(string what, Exception ex)

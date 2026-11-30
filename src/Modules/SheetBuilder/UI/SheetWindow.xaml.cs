@@ -10,6 +10,9 @@ namespace DocumentLink.SheetBuilder.UI;
 public partial class SheetWindow : Window
 {
     private readonly SheetsViewModel _vm = new();
+    private readonly SheetsViewModel _placeholders = new(placeholders: true);
+    /// <summary>The model the shared sheet table shows: <see cref="_vm"/> (Sheets tab) or <see cref="_placeholders"/>.</summary>
+    private SheetsViewModel _active;
     private readonly List<DataGridColumn> _paramColumns = new();
 
     public SheetWindow()
@@ -18,23 +21,54 @@ public partial class SheetWindow : Window
         ThemeManager.Register(this);
         Title = $"DocumentLink {AddinInfo.Version} – Sheets (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Sheets · {AddinInfo.Version}";
-        _vm.Owner = () => this;
-        _vm.ColumnsChanged += BuildParamColumns;
-        _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SheetsViewModel.NameLocked)) NameColumn.IsReadOnly = _vm.NameLocked; };
+        _active = _vm;
+        foreach (var m in new[] { _vm, _placeholders })
+        {
+            var model = m;
+            model.Owner = () => this;
+            model.ColumnsChanged += () => { if (_active == model) BuildParamColumns(); };
+            model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SheetsViewModel.NameLocked) && _active == model) NameColumn.IsReadOnly = model.NameLocked; };
+        }
+        _placeholders.TemplateSheets = () => _vm.Rows.Where(r => !r.IsNew).Select(r => r.Info).ToList();
+        // Converted placeholders are sheets now; new sheets take numbers placeholders can't use.
+        _placeholders.Applied += async () => { if (_vm.PendingCount == 0) await _vm.LoadAsync(); if (_vm.SheetViews.PendingCount == 0) await _vm.SheetViews.LoadAsync(); };
+        _vm.Applied += async () => { if (_placeholders.PendingCount == 0) await _placeholders.LoadAsync(); };
         DataContext = _vm;
         Loaded += async (_, _) =>
+        {
+            if (!RevitTask.IsReady) return;
+            await LoadAllAsync();
+        };
+        async Task LoadAllAsync()
         {
             await _vm.LoadAsync();
             await _vm.SheetViews.LoadAsync();
             await _vm.Revisions.LoadAsync();
+            await _placeholders.LoadAsync();
         };
         _vm.Revisions.RevisionsChanged += BuildRevisionColumns;
-        // The bottom Apply bar belongs to the Sheets tab; the other tabs have their own.
+        // The sheet table and the bottom Apply bar serve the Sheets and the Placeholders tab; the other tabs have their own.
         Tabs.SelectionChanged += (_, e) =>
         {
-            if (e.OriginalSource == Tabs) BottomBar.Visibility = Tabs.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+            if (e.OriginalSource != Tabs) return;
+            var index = Tabs.SelectedIndex;
+            BottomBar.Visibility = index is 0 or 3 ? Visibility.Visible : Visibility.Collapsed;
+            if (index is 0 or 3) Show(index == 3 ? _placeholders : _vm, index == 3 ? PlaceholdersTab : (TabItem)Tabs.Items[0]);
         };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
+    }
+
+    /// <summary>Moves the shared sheet table into <paramref name="tab"/> and binds it (and the bottom bar) to <paramref name="model"/>.</summary>
+    private void Show(SheetsViewModel model, TabItem tab)
+    {
+        if (SheetsContent.Parent is TabItem old && old != tab) { old.Content = null; tab.Content = SheetsContent; }
+        _active = model;
+        SheetsContent.DataContext = model;
+        BottomBar.DataContext = model;
+        var sheetsOnly = model.IsSheets ? Visibility.Visible : Visibility.Collapsed;
+        TitleBlockColumn.Visibility = ViewsColumn.Visibility = RevisionsColumn.Visibility = sheetsOnly;
+        NameColumn.IsReadOnly = model.NameLocked;
+        BuildParamColumns();
     }
 
     private readonly List<DataGridColumn> _revColumns = new();
@@ -70,9 +104,9 @@ public partial class SheetWindow : Window
         foreach (var c in _paramColumns) Grid.Columns.Remove(c);
         _paramColumns.Clear();
         var at = Grid.Columns.IndexOf(ErrorColumn);
-        foreach (var name in _vm.Columns)
+        foreach (var name in _active.Columns)
         {
-            var readOnly = _vm.Rows.Where(r => r.HasParam(name)).All(r => r.Info.ReadOnly.Contains(name));
+            var readOnly = _active.Rows.Where(r => r.HasParam(name)).All(r => r.Info.ReadOnly.Contains(name));
             var col = new DataGridTextColumn
             {
                 Header = name, Width = 130, IsReadOnly = readOnly, SortMemberPath = $"[{name}]",
@@ -83,13 +117,13 @@ public partial class SheetWindow : Window
         }
     }
 
-    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SetSelection(Grid.SelectedItems.OfType<SheetRow>());
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _active.SetSelection(Grid.SelectedItems.OfType<SheetRow>());
     private void SheetViewsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SheetViews.SetSelection(SheetViewsGrid.SelectedItems.OfType<SheetViewRow>());
 
     /// <summary>Double-click on read-only text opens the sheet.</summary>
     private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is TextBlock { DataContext: SheetRow } && Grid.CurrentColumn?.IsReadOnly == true) _vm.OpenSheetCommand.Execute(null);
+        if (e.OriginalSource is TextBlock { DataContext: SheetRow } && Grid.CurrentColumn?.IsReadOnly == true && _active.IsSheets) _active.OpenSheetCommand.Execute(null);
     }
 
     private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -103,7 +137,7 @@ public partial class SheetWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        var pending = _vm.PendingCount + _vm.SheetViews.PendingCount + _vm.Revisions.PendingCount;
+        var pending = _vm.PendingCount + _vm.SheetViews.PendingCount + _vm.Revisions.PendingCount + _placeholders.PendingCount;
         if (pending > 0 &&
             MessageBox.Show(this, $"{pending} staged changes are not applied. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)

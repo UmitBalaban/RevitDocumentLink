@@ -78,6 +78,26 @@ public static class SheetService
         return result.OrderBy(r => r.Number, NaturalComparer.Instance).ToList();
     }
 
+    /// <summary>Writable sheet parameters with a value (number, name, family/type excluded), to carry over to another sheet.</summary>
+    private static List<(Definition Def, StorageType Type, object? Value)> Values(ViewSheet s)
+    {
+        var list = new List<(Definition, StorageType, object?)>();
+        foreach (Parameter p in s.Parameters)
+        {
+            if (p.IsReadOnly || !p.HasValue || p.Definition is InternalDefinition d && Fixed.Contains(d.BuiltInParameter)) continue;
+            object? v = p.StorageType switch
+            {
+                StorageType.String => p.AsString() is { Length: > 0 } str ? str : null,
+                StorageType.Integer => p.AsInteger(),
+                StorageType.Double => p.AsDouble(),
+                StorageType.ElementId => p.AsElementId() is { } id && id != ElementId.InvalidElementId ? id : null,
+                _ => null,
+            };
+            if (v is not null) list.Add((p.Definition, p.StorageType, v));
+        }
+        return list;
+    }
+
     private static string Text(Parameter p) => p.StorageType switch
     {
         StorageType.String => p.AsString() ?? "",
@@ -101,6 +121,23 @@ public static class SheetService
 
         // 1. New sheets.
         var creates = changes.Where(c => c.Create && !c.Delete).ToList();
+        // Converting placeholders: free their numbers first (the new sheets take them), keep their parameter values.
+        var converts = new Dictionary<long, (string Number, List<(Definition Def, StorageType Type, object? Value)> Values)>();
+        var toConvert = creates.Where(c => c.ReplacesPlaceholder > 0).ToList();
+        if (toConvert.Count > 0)
+            using (var t = Start(doc, "DocumentLink: prepare placeholders"))
+            {
+                var tmp = $"DL ph {DateTime.Now:HHmmssfff} ";
+                var k = 0;
+                foreach (var c in toConvert)
+                {
+                    if (doc.GetElement(c.ReplacesPlaceholder.ToElementId()) is not ViewSheet ph || !ph.IsPlaceholder)
+                    { report.Add(new ReportRow($"placeholder {c.ReplacesPlaceholder}", "skip", ReportResult.Error, "placeholder not found")); continue; }
+                    converts[c.ReplacesPlaceholder] = (ph.SheetNumber, Values(ph));
+                    ph.SheetNumber = tmp + k++;
+                }
+                Commit(t, report);
+            }
         if (creates.Count > 0)
         {
             // Template sheets are read before anything changes; reading after changes makes Revit regenerate.
@@ -160,6 +197,43 @@ public static class SheetService
                 }
             Commit(t, report); Lap("parameters");
         }
+
+        // 3b. Converted placeholders: their other parameter values move to the new sheet, then they are deleted
+        // (or get their number back when the new sheet could not be created).
+        if (converts.Count > 0)
+            using (var t = Start(doc, "DocumentLink: convert placeholders"))
+            {
+                foreach (var c in toConvert.Where(c => converts.ContainsKey(c.ReplacesPlaceholder)))
+                {
+                    var (number, values) = converts[c.ReplacesPlaceholder];
+                    var made = targets.FirstOrDefault(x => x.Change == c).Sheet;
+                    try
+                    {
+                        if (made is null) { ((ViewSheet)doc.GetElement(c.ReplacesPlaceholder.ToElementId())).SheetNumber = number; continue; }
+                        foreach (var (def, type, value) in values)
+                        {
+                            if (c.Values.ContainsKey(def.Name) || value is null) continue;
+                            var q = made.get_Parameter(def);
+                            if (q is null || q.IsReadOnly) continue;
+                            try
+                            {
+                                switch (type)
+                                {
+                                    case StorageType.String: q.Set((string)value); break;
+                                    case StorageType.Integer: q.Set((int)value); break;
+                                    case StorageType.Double: q.Set((double)value); break;
+                                    case StorageType.ElementId: q.Set((ElementId)value); break;
+                                }
+                            }
+                            catch { /* not allowed on the sheet: skip */ }
+                        }
+                        doc.Delete(c.ReplacesPlaceholder.ToElementId());
+                        report.Add(new ReportRow(made.SheetNumber, "placeholder converted", ReportResult.Ok, "", made.Id.Id()));
+                    }
+                    catch (Exception ex) { report.Add(new ReportRow(number, "placeholder not converted", ReportResult.Error, ex.Message, c.ReplacesPlaceholder)); }
+                }
+                Commit(t, report); Lap("convert");
+            }
 
         // 4. Deletes.
         var deletes = changes.Where(c => c.Delete && !c.Create).ToList();
@@ -237,8 +311,8 @@ public static class SheetService
                 Layout? l = null;
                 if (c.Id > 0 && !layouts.TryGetValue(c.Id, out l)) throw new InvalidOperationException("template sheet not found");
                 var tbType = c.Values.TryGetValue(SheetProps.TitleBlock, out var tbText) ? long.Parse(tbText).ToElementId() : l?.TitleBlockType ?? ElementId.InvalidElementId;
-                var sheet = ViewSheet.Create(doc, tbType);
-                if (l is not null)
+                var sheet = c.Placeholder ? ViewSheet.CreatePlaceholder(doc) : ViewSheet.Create(doc, tbType);
+                if (l is not null && !c.Placeholder)
                 {
                     var dup = c.Options.Views switch
                     {

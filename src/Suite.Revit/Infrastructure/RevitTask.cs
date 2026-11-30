@@ -12,6 +12,9 @@ public static class RevitTask
     private static ExternalEvent? _event;
     private static readonly ConcurrentQueue<Action<UIApplication>> Queue = new();
 
+    /// <summary>False outside a running add-in (e.g. a window built in a test): windows then skip loading.</summary>
+    public static bool IsReady => _event is not null;
+
     /// <summary>Must be called from IExternalApplication.OnStartup (API context).</summary>
     public static void Initialize()
     {

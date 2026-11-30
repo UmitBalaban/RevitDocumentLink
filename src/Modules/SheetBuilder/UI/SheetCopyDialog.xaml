@@ -26,7 +26,7 @@
                 </Border>
                 <TextBlock x:Name="TemplateChosen" Style="{StaticResource Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
-            <TextBlock Grid.Row="1" Text="Number of sheets" VerticalAlignment="Center"/>
+            <TextBlock x:Name="CountLabel" Grid.Row="1" Text="Number of sheets" VerticalAlignment="Center"/>
             <TextBox x:Name="CountBox" Grid.Row="1" Grid.Column="1" Margin="0,3" Width="80" HorizontalAlignment="Left" Text="1" Padding="4,3"
                      Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" BorderBrush="{DynamicResource Border}"/>
             <TextBlock Grid.Row="2" Text="Title block" VerticalAlignment="Center"/>
