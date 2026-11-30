@@ -278,6 +278,125 @@
                     </DockPanel>
                 </Border>
             </TabItem>
+
+            <!-- ===== Transfer (docs/suite/30 cl. 3) ===== -->
+            <TabItem x:Name="TransferTab" Header="Transfer" Style="{StaticResource SourceTab}">
+                <DockPanel Margin="0,12,0,12" DataContext="{Binding Transfer}">
+                    <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10,8">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <CheckBox Content="Copy formulas" IsChecked="{Binding CopyFormulas}" VerticalAlignment="Center" Margin="0,0,12,0"
+                                          ToolTip="Formulas are copied when every parameter they use exists in the destination family"/>
+                                <Button Style="{StaticResource PbGhost}" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,6,0"
+                                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVis}}" ToolTip="Stop after the current family"/>
+                                <Button Style="{StaticResource PbPrimary}" Command="{Binding TransferCommand}"
+                                        ToolTip="Open each destination family, add the ticked parameters, load it back">
+                                    <TextBlock><Run Text="Transfer to "/><Run Text="{Binding TargetCount, Mode=OneWay}"/><Run Text=" families"/></TextBlock>
+                                </Button>
+                            </StackPanel>
+                            <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </Border>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="280" MinWidth="200"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*" MinWidth="360"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="300" MinWidth="200"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Source family -->
+                        <Border Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbIcon}" Content="&#xE8B0;" Command="{Binding PickSourceCommand}"
+                                                ToolTip="Pick an element in the model – its family becomes the source"/>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbIcon}" Content="&#xE72C;" Command="{Binding LoadFamiliesCommand}" ToolTip="Reload families"/>
+                                        <TextBlock Text="1 · Source family" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <TextBox Style="{StaticResource PbSearch}" Tag="Search families" Text="{Binding SourceSearch, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Border>
+                                <ListBox ItemsSource="{Binding SourcesView}" SelectedItem="{Binding Source}" DisplayMemberPath="Name" Style="{StaticResource PbList}"
+                                         VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                    <ListBox.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,8,6,2" Style="{StaticResource Muted}"/></DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
+                                        </GroupStyle>
+                                    </ListBox.GroupStyle>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Parameters of the source -->
+                        <Border Grid.Column="2" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Style="{StaticResource PbGhost}" Content="Rename copies…" Command="{Binding RenameCheckedCommand}" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Revert names" Command="{Binding RevertNamesCommand}"/>
+                                        </StackPanel>
+                                        <TextBlock Text="2 · Parameters to copy" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                </Border>
+                                <DataGrid ItemsSource="{Binding Params}" SelectionMode="Extended">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Header="" Width="30">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Parameter" Binding="{Binding Name}" Width="170" IsReadOnly="True"/>
+                                        <DataGridTemplateColumn Header="Name in destination" Width="170">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate>
+                                                    <TextBox Text="{Binding TargetName, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanRename}" BorderThickness="0"
+                                                             Background="Transparent" ToolTip="Shared parameters keep their name (it belongs to the GUID)"/>
+                                                </DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" Width="130" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Formula" Binding="{Binding Formula}" Width="*" IsReadOnly="True"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Destination families -->
+                        <Border Grid.Column="4" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <TextBlock Text="3 · Destination families"/>
+                                </Border>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <TextBox Style="{StaticResource PbSearch}" Tag="Search families" Text="{Binding TargetSearch, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <CheckBox Content="Checked only" IsChecked="{Binding TargetsCheckedOnly}" Foreground="{DynamicResource TextMuted}"/>
+                                </Border>
+                                <ListBox ItemsSource="{Binding TargetsView}" Style="{StaticResource PbList}" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                    <ListBox.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,8,6,2" Style="{StaticResource Muted}"/></DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
+                                        </GroupStyle>
+                                    </ListBox.GroupStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate><CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Name}"/></DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </DockPanel>
+            </TabItem>
             </TabControl>
         </DockPanel>
     </Border>

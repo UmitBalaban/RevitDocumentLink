@@ -28,6 +28,12 @@ public partial class ParamWindow : Window
         Loaded += async (_, _) => await _vm.LoadAsync();
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
         InputBindings.Add(new KeyBinding(_vm.AddCommand, Key.N, ModifierKeys.Control));
+        Tabs.SelectionChanged += (_, e) =>
+        {
+            // Families are listed the first time the Transfer tab is opened (not at start).
+            if (e.OriginalSource == Tabs && Tabs.SelectedItem == TransferTab && _vm.Transfer.Sources.Count == 0)
+                _ = _vm.Transfer.LoadFamiliesAsync();
+        };
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -47,6 +53,11 @@ public partial class ParamWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
+        if (_vm.Transfer.IsRunning)
+        {
+            MessageBox.Show(this, "A transfer is running. Press Cancel and wait for the current family to finish.", "DocumentLink");
+            return;
+        }
         var pending = _vm.PendingCount + _vm.SharedFileEditor.PendingCount;
         if (pending > 0 &&
             MessageBox.Show(this, $"{pending} staged changes are not applied / saved. Close anyway?", "DocumentLink",

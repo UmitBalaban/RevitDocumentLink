@@ -8,5 +8,6 @@
     "Spatial_NewRows_CreateUnplacedRoomsAndSpacesInOneApply/diff":  500,
     "Spatial_NewRows_CreateUnplacedRoomsAndSpacesInOneApply/apply":  2000,
     "Params_Apply_Creates30SharedParametersBoundTo12Categories/lookups":  2000,
-    "Params_Apply_Creates30SharedParametersBoundTo12Categories/apply":  10000
+    "Params_Apply_Creates30SharedParametersBoundTo12Categories/apply":  10000,
+    "Transfer_FiveParameters_ToTwentyFamilies/transfer20":  120000
 }
