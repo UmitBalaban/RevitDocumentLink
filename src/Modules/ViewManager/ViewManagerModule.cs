@@ -9,6 +9,7 @@ public sealed class ViewManagerModule : IModule
 {
     private const string AssemblyName = "DocumentLink.ViewManager";
     private PushButton? _button;
+    private PushButton? _align;
 
     public string Name => "Views";
 
@@ -21,7 +22,17 @@ public sealed class ViewManagerModule : IModule
             LongDescription = $"{AddinInfo.ProductName} {AddinInfo.Version} (Revit {AddinInfo.RevitVersion})",
         };
         _button = (PushButton)panel.AddItem(data);
+        var align = new PushButtonData("DL_AlignViews", "Align\nViews", typeof(OpenAlignWindowCommand).Assembly.Location, typeof(OpenAlignWindowCommand).FullName)
+        {
+            ToolTip = "Align viewports across sheets to a reference: by model coordinates (plans) or by viewport position; optional scope box.",
+            LongDescription = $"{AddinInfo.ProductName} {AddinInfo.Version} (Revit {AddinInfo.RevitVersion})",
+        };
+        _align = (PushButton)panel.AddItem(align);
     }
 
-    public void ApplyTheme(bool dark) => RibbonUtil.ApplyIcons(_button, AssemblyName, "Resources/Icons/views", dark);
+    public void ApplyTheme(bool dark)
+    {
+        RibbonUtil.ApplyIcons(_button, AssemblyName, "Resources/Icons/views", dark);
+        RibbonUtil.ApplyIcons(_align, AssemblyName, "Resources/Icons/align", dark);
+    }
 }

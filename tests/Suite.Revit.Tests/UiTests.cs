@@ -41,3 +41,14 @@ public class ViewUiTests
         d.Close();
     }
 }
+
+public class AlignUiTests
+{
+    [Test]
+    public void Align_Window_BuildsFromXaml()
+    {
+        var w = new DocumentLink.ViewManager.UI.AlignWindow();
+        Assert.That(w.Title, Does.Contain("Align"));
+        w.Close();
+    }
+}
