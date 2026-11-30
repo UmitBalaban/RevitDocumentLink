@@ -23,3 +23,7 @@
 | 19 | Self-testing: L1 unit tests + L2 tests inside Revit via ricaun.RevitTest, run by `tools/run-tests.ps1`, reports pushed to `test-reports/auto/` (`docs/suite/80_AUTOMATED_TESTING.md`). Comparison with reference tools only by black-box outputs. | 2026-11-30 |
 | 20 | Automated (L2) and manual tests run in **Revit 2025 only**; 2023/2024/2026 must still build. | 2026-11-30 |
 | 21 | S0 layout deviations from 00: `DiffEngine` lives in Suite.Revit (it reads the model); `Log`, `TextUtil`, `SettingsStore`, `ProfileStore` live in Suite.Core (Revit-free, needed by UI and tests); `IModule`/`RibbonUtil`/`AddinInfo` in Suite.Revit so modules never reference Suite.App. Assemblies are named `DocumentLink.*`, namespaces unchanged. | 2026-11-30 |
+| 22 | Excel Sync paused after 0.9.0 (owner: move on to the other modules). Still open there: Export by type, Include linked files, keep-formatting schedule export, Preview/Edit tab, view tools, profiles on Elements/Schedules. | 2026-11-30 |
+| 23 | Parameters window: parameter table on the left, category tree as a side panel on the right (checks apply to all selected rows) instead of a separate Categories tab + popup picker. | 2026-11-30 |
+| 24 | New shared parameters go to the shared parameter file set in Revit by default (changeable in the window); a timestamped backup is written before the file is changed. | 2026-11-30 |
+| 25 | Every module window uses the Excel Sync style (custom title bar, Suite.UI theme, light/dark). | 2026-11-30 |
