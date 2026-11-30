@@ -130,9 +130,13 @@ public sealed partial class SheetsViewModel : ObservableObject
     /// <summary>Views on Sheets tab.</summary>
     public SheetViewsViewModel SheetViews { get; }
 
+    /// <summary>Revisions tab.</summary>
+    public RevisionsViewModel Revisions { get; }
+
     public SheetsViewModel()
     {
         SheetViews = new SheetViewsViewModel(() => Owner?.Invoke());
+        Revisions = new RevisionsViewModel(() => Owner?.Invoke());
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
         RowsView.SortDescriptions.Clear();
@@ -515,6 +519,7 @@ public sealed partial class SheetsViewModel : ObservableObject
         finally { IsBusy = false; }
         await LoadAsync();
         if (SheetViews.PendingCount == 0) await SheetViews.LoadAsync(); // new or deleted sheets show up there too
+        if (Revisions.PendingCount == 0) await Revisions.LoadAsync();
     }
 
     private void Fail(string what, Exception ex)

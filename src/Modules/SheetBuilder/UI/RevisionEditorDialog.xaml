@@ -1,0 +1,65 @@
+<Window x:Class="DocumentLink.SheetBuilder.UI.RevisionEditorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DocumentLink – Revisions" Width="980" Height="520" MinWidth="700" MinHeight="300" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Surface}" FontFamily="Segoe UI" FontSize="12" Foreground="{DynamicResource Text}" ShowInTaskbar="False">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Grid.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="CellCombo" TargetType="ComboBox">
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Background" Value="Transparent"/>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel Margin="18,16">
+        <TextBlock DockPanel.Dock="Top" Text="Project revisions" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Edit in the cells; the order of the list is the revision sequence. Issued revisions can be changed here (they are un-issued and issued again). Nothing changes until OK."/>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Style="{StaticResource PbButton}" Content="Add" Click="Add_Click" Margin="0,0,4,0"/>
+                <Button Style="{StaticResource PbButton}" Content="Delete" Click="Delete_Click" Margin="0,0,12,0"
+                        ToolTip="Revisions with clouds can't be deleted in Revit – the report tells which"/>
+                <Button Style="{StaticResource PbButton}" Content="Move up" Click="Up_Click" Margin="0,0,4,0"/>
+                <Button Style="{StaticResource PbButton}" Content="Move down" Click="Down_Click"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource PbPrimary}" Content="OK – apply" IsDefault="True" Click="Ok_Click" Margin="0,0,6,0" ToolTip="One Revit Undo step"/>
+                <Button Style="{StaticResource PbButton}" Content="Cancel" IsCancel="True"/>
+            </StackPanel>
+            <TextBlock/>
+        </DockPanel>
+        <DataGrid x:Name="Grid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserSortColumns="False" HeadersVisibility="Column" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Seq" Binding="{Binding Sequence}" Width="45" IsReadOnly="True"/>
+                <DataGridTemplateColumn Header="Numbering" Width="130">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><ComboBox Style="{StaticResource CellCombo}" ItemsSource="{Binding DataContext.Numberings, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding Numbering, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Number" Binding="{Binding Number}" Width="60" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Date" Binding="{Binding Date, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
+                <DataGridTextColumn Header="Description" Binding="{Binding Description, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                <DataGridTextColumn Header="Issued to" Binding="{Binding IssuedTo, UpdateSourceTrigger=PropertyChanged}" Width="120"/>
+                <DataGridTextColumn Header="Issued by" Binding="{Binding IssuedBy, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
+                <DataGridTemplateColumn Header="Issued" Width="55">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><CheckBox IsChecked="{Binding Issued, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="Show" Width="150">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><ComboBox Style="{StaticResource CellCombo}" ItemsSource="{Binding DataContext.Shows, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding Visibility, UpdateSourceTrigger=PropertyChanged}"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

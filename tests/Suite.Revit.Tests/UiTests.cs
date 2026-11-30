@@ -88,3 +88,27 @@ public class SheetUiTests
         c.Close();
     }
 }
+
+public class RevisionUiTests
+{
+    [Test]
+    public void Revisions_Editor_And_SheetChecks()
+    {
+        var revs = new List<DocumentLink.Core.Models.RevisionInfo> { new() { Id = 7, Sequence = 1, Description = "A" }, new() { Id = 8, Sequence = 2, Description = "B" } };
+        var nums = new List<DocumentLink.Core.Models.LabeledId> { new("-1", "<None>"), new("3", "Numeric") };
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var d = (System.Windows.Window)typeof(DocumentLink.SheetBuilder.UI.RevisionEditorDialog).GetConstructors(flags)[0].Invoke(new object[] { revs, nums });
+        Assert.That(((DocumentLink.SheetBuilder.UI.RevisionEditorDialog)d).Rows, Has.Count.EqualTo(2));
+        d.Close();
+
+        var sheet = new DocumentLink.Core.Models.SheetRevisions { SheetId = 1, Number = "A-101", Original = new() { 7 }, Additional = new() { 7 }, Clouded = new() { 8 } };
+        var row = new DocumentLink.SheetBuilder.UI.SheetRevRow(sheet, id => revs.FirstOrDefault(r => r.Id == id));
+        Assert.That(row["8"], Is.True, "cloud revision shows checked");
+        row["8"] = false;
+        Assert.That(row["8"], Is.True, "cloud revision can't be unchecked");
+        row["7"] = false;
+        Assert.That(row.IsChanged, Is.True);
+        row["7"] = true;
+        Assert.That(row.IsChanged, Is.False);
+    }
+}
