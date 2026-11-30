@@ -13,5 +13,6 @@
     "Views_Apply_Rename200AndTemplate100_InOneApply/apply":  30000,
     "Align_ThirtyPlans_ByModelCoordinates_Within1mm/align":  10000,
     "Templates_Transfer_VgFiltersAndDetailLevel_ToFiveTemplates/transfer":  5000,
-    "Sheets_FromTemplate_50Sheets_3ViewsWithDetailingAndSchedule/apply":  60000
+    "Sheets_FromTemplate_50Sheets_3ViewsWithDetailingAndSchedule/apply":  60000,
+    "SheetViews_ExcelImport_40Views_TwoConflictsFlagged_LayoutAndDuplicate/apply":  10000
 }

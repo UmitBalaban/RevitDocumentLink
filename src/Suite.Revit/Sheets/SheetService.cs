@@ -181,11 +181,11 @@ public static class SheetService
         return report;
     }
 
-    private static FamilyInstance? TitleBlockOf(Document doc, ViewSheet sheet) =>
+    internal static FamilyInstance? TitleBlockOf(Document doc, ViewSheet sheet) =>
         new FilteredElementCollector(doc).OfCategory(BuiltInCategory.OST_TitleBlocks).WhereElementIsNotElementType().OfType<FamilyInstance>().FirstOrDefault(e => e.OwnerViewId == sheet.Id); // not view-scoped: that would regenerate
 
     /// <summary>What a template / source sheet carries, read once before anything is changed (reading after changes regenerates).</summary>
-    private sealed class Layout
+    internal sealed class Layout
     {
         public required ViewSheet Sheet { get; init; }
         public ElementId TitleBlockType { get; init; } = ElementId.InvalidElementId;

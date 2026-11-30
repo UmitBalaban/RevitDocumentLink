@@ -56,7 +56,7 @@
             </Border>
 
             <!-- Bottom bar -->
-            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
+            <Border x:Name="BottomBar" DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Style="{StaticResource PbGhost}" Content="Revert edits" Command="{Binding RevertEditsCommand}" Margin="0,0,6,0"
@@ -191,7 +191,93 @@
                         </Border>
                     </Grid>
                 </TabItem>
-                <TabItem Header="Views on Sheets" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S2"/>
+                <!-- ===== Views on Sheets (docs/suite/10 cl. 2) ===== -->
+                <TabItem Header="Views on Sheets" Style="{StaticResource SourceTab}">
+                    <Grid Margin="0,12,0,12" DataContext="{Binding SheetViews}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="320" MinWidth="220" MaxWidth="560"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <DockPanel>
+                                        <WrapPanel DockPanel.Dock="Left">
+                                            <Button Style="{StaticResource PbButton}" Content="Add views…" Command="{Binding AddViewsCommand}" Margin="0,0,12,0"
+                                                    ToolTip="Pick views for the selected sheets (legends and schedules can go on many sheets)"/>
+                                            <TextBlock Text="Layout from" VerticalAlignment="Center" Margin="0,0,6,0" Style="{StaticResource Muted}"/>
+                                            <ComboBox Width="220" ItemsSource="{Binding LayoutSheets}" SelectedValuePath="Id" DisplayMemberPath="Label" SelectedValue="{Binding LayoutSheet}"
+                                                      ToolTip="New views take the position of the same view type on this sheet (1st plan → 1st plan …); others go to the title block centre, then a grid"/>
+                                            <CheckBox Content="Duplicate views already on a sheet" IsChecked="{Binding DuplicateIfPlaced}" VerticalAlignment="Center" Margin="12,0,12,0"
+                                                      ToolTip="A view can be on one sheet only: place a copy (with detailing) instead of reporting a conflict"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Export Excel…" Command="{Binding ExportExcelCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Shown sheets with their views; a second sheet lists every view name to copy from"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Import Excel…" Command="{Binding ImportExcelCommand}"
+                                                    ToolTip="Reads the Views column back (views separated by ';'); stages the changes"/>
+                                        </WrapPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                            <CheckBox Content="Empty sheets only" IsChecked="{Binding EmptyOnly}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBox Style="{StaticResource PbSearch}" Tag="Search sheet or view" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MinWidth="170"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                            <Button Style="{StaticResource PbGhost}" Content="Revert" Command="{Binding RevertEditsCommand}" Margin="0,0,8,0"
+                                                    ToolTip="Undo the staged views of the selected sheets (all sheets when nothing is selected)"/>
+                                            <Button Style="{StaticResource PbPrimary}" Command="{Binding ApplyCommand}" ToolTip="Remove and place views in one Revit Undo step; sheets with conflicts are skipped">
+                                                <TextBlock><Run Text="Apply"/><Run Text=" ("/><Run Text="{Binding PendingCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                            </Button>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                                <DataGrid x:Name="SheetViewsGrid" ItemsSource="{Binding RowsView}" SelectionMode="Extended" IsReadOnly="True"
+                                          SelectionChanged="SheetViewsGrid_SelectionChanged" FrozenColumnCount="2">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow">
+                                            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                                            <Setter Property="ToolTip" Value="{Binding Error}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Error}" Value=""><Setter Property="ToolTip" Value="{x:Null}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding IsChanged}" Value="True"><Setter Property="Background" Value="{DynamicResource TypeBg}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Number" Binding="{Binding Number}" Width="100"/>
+                                        <DataGridTextColumn Header="Sheet name" Binding="{Binding Name}" Width="220"/>
+                                        <DataGridTextColumn Header="Staged" Binding="{Binding Pending}" Width="70"/>
+                                        <DataGridTextColumn Header="Views" Binding="{Binding ViewsText}" Width="*" MinWidth="200"/>
+                                        <DataGridTemplateColumn Header="Conflict" Width="240">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" TextTrimming="CharacterEllipsis" Padding="4,0"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
+                        <Border Grid.Column="2" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <TextBlock Text="Views on the selected sheet" ToolTip="+ = staged to add, − = staged to remove"/>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource PbGhost}" Content="Remove / keep" Command="{Binding RemoveViewsCommand}" CommandParameter="{Binding SelectedItems, ElementName=SheetViewList}" Margin="0,0,4,0"
+                                                ToolTip="Stage the selected views for removal from the sheet (again = keep them)"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Open view" Command="{Binding OpenViewCommand}" CommandParameter="{Binding SelectedItem, ElementName=SheetViewList}"/>
+                                    </StackPanel>
+                                </Border>
+                                <ListBox x:Name="SheetViewList" ItemsSource="{Binding SelectedViews}" Style="{StaticResource PbList}" SelectionMode="Extended" DisplayMemberPath="Text"/>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
                 <TabItem Header="Revisions" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S3"/>
                 <TabItem Header="Placeholders" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in S4"/>
             </TabControl>

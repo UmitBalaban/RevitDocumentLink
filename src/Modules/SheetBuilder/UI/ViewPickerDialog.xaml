@@ -1,0 +1,43 @@
+<Window x:Class="DocumentLink.SheetBuilder.UI.ViewPickerDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DocumentLink" Width="640" Height="620" MinHeight="360" MinWidth="480" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Surface}" FontFamily="Segoe UI" FontSize="12" Foreground="{DynamicResource Text}" ShowInTaskbar="False">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Grid.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <DockPanel Margin="18,16">
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <ComboBox x:Name="TypeBox" DockPanel.Dock="Left" Width="170" SelectionChanged="Filter_Changed" ToolTip="View type"/>
+            <CheckBox x:Name="HidePlaced" DockPanel.Dock="Left" Content="Hide views already on a sheet" IsChecked="True" Margin="10,0,10,0" VerticalAlignment="Center"
+                      Checked="Filter_Changed" Unchecked="Filter_Changed" ToolTip="Legends and schedules are always shown – they can be on many sheets"/>
+            <TextBox x:Name="SearchBox" Style="{StaticResource PbSearch}" Tag="Search" TextChanged="Filter_Changed"/>
+        </DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Style="{StaticResource PbPrimary}" Content="Add" IsDefault="True" Click="Ok_Click" Margin="0,0,6,0"/>
+                <Button Style="{StaticResource PbButton}" Content="Cancel" IsCancel="True"/>
+            </StackPanel>
+            <TextBlock x:Name="Count" Style="{StaticResource Muted}" VerticalAlignment="Center"/>
+        </DockPanel>
+        <DataGrid x:Name="List" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" SelectionMode="Extended">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Width="30">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate><CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" Checked="Item_Changed" Unchecked="Item_Changed"/></DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="View" Binding="{Binding View.Name}" Width="*" IsReadOnly="True"/>
+                <DataGridTextColumn Header="Type" Binding="{Binding View.ViewType}" Width="110" IsReadOnly="True"/>
+                <DataGridTextColumn Header="On sheet" Binding="{Binding OnSheet}" Width="110" IsReadOnly="True"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

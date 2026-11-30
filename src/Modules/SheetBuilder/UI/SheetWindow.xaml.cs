@@ -22,7 +22,16 @@ public partial class SheetWindow : Window
         _vm.ColumnsChanged += BuildParamColumns;
         _vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SheetsViewModel.NameLocked)) NameColumn.IsReadOnly = _vm.NameLocked; };
         DataContext = _vm;
-        Loaded += async (_, _) => await _vm.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            await _vm.LoadAsync();
+            await _vm.SheetViews.LoadAsync();
+        };
+        // The bottom Apply bar belongs to the Sheets tab; the other tabs have their own.
+        Tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.OriginalSource == Tabs) BottomBar.Visibility = Tabs.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
     }
 
@@ -46,6 +55,7 @@ public partial class SheetWindow : Window
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SetSelection(Grid.SelectedItems.OfType<SheetRow>());
+    private void SheetViewsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SheetViews.SetSelection(SheetViewsGrid.SelectedItems.OfType<SheetViewRow>());
 
     /// <summary>Double-click on read-only text opens the sheet.</summary>
     private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -64,8 +74,9 @@ public partial class SheetWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.PendingCount > 0 &&
-            MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+        var pending = _vm.PendingCount + _vm.SheetViews.PendingCount;
+        if (pending > 0 &&
+            MessageBox.Show(this, $"{pending} staged changes are not applied. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

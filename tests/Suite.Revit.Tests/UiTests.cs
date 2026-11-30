@@ -78,6 +78,12 @@ public class SheetUiTests
                 Assert.That(((System.Windows.Controls.TextBlock)d.FindName("TemplateChosen")).Text, Does.Contain("A-101 - Plan"), "the picked template is shown");
             d.Close();
         }
+        var views = new List<DocumentLink.Core.Models.PlaceableView> { new(1, "Level 1", "Floor Plan", "View"), new(2, "Key", "Legend", "Legend") };
+        var placed = new Dictionary<long, List<string>> { [1] = new() { "A-101" }, [2] = new() { "A-101" } };
+        var p = (System.Windows.Window)typeof(DocumentLink.SheetBuilder.UI.ViewPickerDialog).GetConstructors(flags)[0].Invoke(new object[] { views, placed });
+        var shown = ((System.Windows.Controls.DataGrid)p.FindName("List")).Items.Count;
+        Assert.That(shown, Is.EqualTo(1), "placed view hidden, legend shown");
+        p.Close();
         var c = (System.Windows.Window)typeof(DocumentLink.UI.CheckListDialog).GetConstructors(flags)[0].Invoke(new object[] { new[] { "Drawn By", "Checked By" }, new List<string> { "Drawn By" } });
         c.Close();
     }

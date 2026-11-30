@@ -127,8 +127,12 @@ public sealed partial class SheetsViewModel : ObservableObject
     public IReadOnlyList<string> Columns => _columns;
     public event Action? ColumnsChanged;
 
+    /// <summary>Views on Sheets tab.</summary>
+    public SheetViewsViewModel SheetViews { get; }
+
     public SheetsViewModel()
     {
+        SheetViews = new SheetViewsViewModel(() => Owner?.Invoke());
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
         RowsView.SortDescriptions.Clear();
@@ -510,6 +514,7 @@ public sealed partial class SheetsViewModel : ObservableObject
         catch (Exception ex) { Fail("Apply failed", ex); }
         finally { IsBusy = false; }
         await LoadAsync();
+        if (SheetViews.PendingCount == 0) await SheetViews.LoadAsync(); // new or deleted sheets show up there too
     }
 
     private void Fail(string what, Exception ex)
