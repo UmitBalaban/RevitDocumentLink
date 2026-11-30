@@ -56,7 +56,7 @@
             </Border>
 
             <!-- Bottom bar -->
-            <Border DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
+            <Border x:Name="BottomBar" DockPanel.Dock="Bottom" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" Padding="12,8">
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                         <Button Style="{StaticResource PbGhost}" Content="Revert edits" Command="{Binding RevertEditsCommand}" Margin="0,0,6,0"
@@ -70,7 +70,7 @@
                 </DockPanel>
             </Border>
 
-            <TabControl BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Background="Transparent" Padding="0" Margin="12,8,12,0">
+            <TabControl x:Name="Tabs" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Border}" Background="Transparent" Padding="0" Margin="12,8,12,0">
                 <TabItem Header="Views" Style="{StaticResource SourceTab}">
                     <Grid Margin="0,12,0,12">
                         <Grid.ColumnDefinitions>
@@ -190,6 +190,121 @@
                             </DockPanel>
                         </Border>
                     </Grid>
+                </TabItem>
+
+                <!-- ===== View Templates (docs/suite/20 cl. 2) ===== -->
+                <TabItem x:Name="TemplatesTab" Header="View Templates" Style="{StaticResource SourceTab}">
+                    <Border Style="{StaticResource Panel}" Margin="0,12,0,12" DataContext="{Binding Templates}">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                        <Button Style="{StaticResource PbButton}" Content="Duplicate" Command="{Binding DuplicateCommand}" Margin="0,0,4,0"/>
+                                        <Button Style="{StaticResource PbButton}" Content="Delete" Command="{Binding DeleteCommand}" Margin="0,0,4,0"/>
+                                        <Button Style="{StaticResource PbButton}" Content="Rename…" Command="{Binding RenameCommand}" Margin="0,0,4,0"/>
+                                        <Button Style="{StaticResource PbButton}" Content="Build names…" Command="{Binding BuildNamesCommand}" Margin="0,0,12,0"/>
+                                        <ComboBox Width="150" ItemsSource="{Binding UsedChoices}" SelectedItem="{Binding Used}"/>
+                                    </StackPanel>
+                                    <TextBox Style="{StaticResource PbSearch}" Tag="Search name, view type" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"/>
+                                </DockPanel>
+                            </Border>
+                            <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                        <Button Style="{StaticResource PbGhost}" Content="Revert" Command="{Binding RevertEditsCommand}" Margin="0,0,8,0"/>
+                                        <Button Style="{StaticResource PbPrimary}" Command="{Binding ApplyCommand}">
+                                            <TextBlock><Run Text="Apply"/><Run Text=" ("/><Run Text="{Binding PendingCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                        </Button>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                                </DockPanel>
+                            </Border>
+                            <DataGrid x:Name="TemplateGrid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
+                                      SelectionChanged="TemplateGrid_SelectionChanged">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="280"/>
+                                    <DataGridTextColumn Header="View type" Binding="{Binding ViewType}" Width="130" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Discipline" Binding="{Binding Discipline}" Width="120" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Used by views" Binding="{Binding UsedBy}" Width="110" IsReadOnly="True"/>
+                                    <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="*" IsReadOnly="True"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+                </TabItem>
+
+                <!-- ===== Template Transfer (docs/suite/20 cl. 3) ===== -->
+                <TabItem Header="Template Transfer" Style="{StaticResource SourceTab}">
+                    <DockPanel Margin="0,12,0,12" DataContext="{Binding Templates}">
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource Panel}" Margin="0,8,0,0" Padding="10,8">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PbPrimary}" Content="Copy settings" Command="{Binding TransferCommand}"
+                                        ToolTip="Copy the ticked settings from the source to the ticked templates (one Undo step)"/>
+                                <TextBlock Text="{Binding TransferStatus}" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
+                            </DockPanel>
+                        </Border>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="260"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/><ColumnDefinition Width="8"/><ColumnDefinition Width="300"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Panel}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}"><TextBlock Text="1 · Source template"/></Border>
+                                    <ListBox ItemsSource="{Binding Sources}" SelectedItem="{Binding Source}" DisplayMemberPath="Name" Style="{StaticResource PbList}"/>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Column="2" Style="{StaticResource Panel}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}"><TextBlock Text="2 · Settings to copy"/></Border>
+                                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search settings" Text="{Binding SettingSearch, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </Border>
+                                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                                <Button Style="{StaticResource PbGhost}" Content="Check shown" Command="{Binding CheckShownSettingsCommand}" CommandParameter="true" Margin="0,0,4,0"/>
+                                                <Button Style="{StaticResource PbGhost}" Content="Clear shown" Command="{Binding CheckShownSettingsCommand}" CommandParameter="false"/>
+                                            </StackPanel>
+                                            <CheckBox Content="Checked only" IsChecked="{Binding SettingsCheckedOnly}" Foreground="{DynamicResource TextMuted}"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <ListBox ItemsSource="{Binding SettingsView}" Style="{StaticResource PbList}">
+                                        <ListBox.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,8,6,2" Style="{StaticResource Muted}"/></DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ListBox.GroupStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate><CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}"/></DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+                            <Border Grid.Column="4" Style="{StaticResource Panel}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}"><TextBlock Text="3 · Destination templates"/></Border>
+                                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                        <CheckBox Content="Same view type only" IsChecked="{Binding SameTypeOnly}" Foreground="{DynamicResource TextMuted}"/>
+                                    </Border>
+                                    <ListBox ItemsSource="{Binding DestinationsView}" Style="{StaticResource PbList}">
+                                        <ListBox.GroupStyle>
+                                            <GroupStyle>
+                                                <GroupStyle.HeaderTemplate>
+                                                    <DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="6,8,6,2" Style="{StaticResource Muted}"/></DataTemplate>
+                                                </GroupStyle.HeaderTemplate>
+                                            </GroupStyle>
+                                        </ListBox.GroupStyle>
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate><CheckBox IsChecked="{Binding IsChecked}" Content="{Binding Label}"/></DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
+                        </Grid>
+                    </DockPanel>
                 </TabItem>
             </TabControl>
         </DockPanel>

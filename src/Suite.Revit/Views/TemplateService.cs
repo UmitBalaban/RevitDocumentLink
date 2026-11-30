@@ -1,0 +1,186 @@
+using Autodesk.Revit.DB;
+using DocumentLink.Core.Models;
+using DocumentLink.Core.Staging;
+using DocumentLink.Infrastructure;
+
+namespace DocumentLink.Core.Revit;
+
+/// <summary>A view template row (View Templates tab).</summary>
+public sealed record TemplateInfo(long Id, string Name, string ViewType, string ViewTypeLabel, string Discipline, int UsedBy);
+
+/// <summary>One transferable setting of a template: a template parameter, or a special group (V/G categories, filters).</summary>
+public sealed record TemplateSetting(string Key, string Label, string Kind);
+
+/// <summary>View Templates + Template Transfer (docs/suite/20 cl. 2–3). API context.</summary>
+public static class TemplateService
+{
+    public const string VgKey = "VG", FiltersKey = "FILTERS";
+
+    public static List<TemplateInfo> ReadTemplates(Document doc)
+    {
+        var views = new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>().ToList();
+        var used = views.Where(v => !v.IsTemplate && v.ViewTemplateId != ElementId.InvalidElementId)
+            .GroupBy(v => v.ViewTemplateId.Id()).ToDictionary(g => g.Key, g => g.Count());
+        return views.Where(v => v.IsTemplate)
+            .Select(v => new TemplateInfo(v.Id.Id(), v.Name, v.ViewType.ToString(), ViewService.Label(v.ViewType),
+                v.get_Parameter(BuiltInParameter.VIEW_DISCIPLINE) is { } p && Enum.IsDefined(typeof(ViewDiscipline), p.AsInteger())
+                    ? ((ViewDiscipline)p.AsInteger()).ToString() : "",
+                used.TryGetValue(v.Id.Id(), out var n) ? n : 0))
+            .OrderBy(t => t.ViewTypeLabel).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Settings a template carries: V/G categories, filters, and every template parameter by name.</summary>
+    public static List<TemplateSetting> ReadSettings(Document doc, long templateId)
+    {
+        var t = doc.GetElement(templateId.ToElementId()) as View ?? throw new InvalidOperationException("template not found");
+        var list = new List<TemplateSetting>
+        {
+            new(VgKey, "Visibility/Graphics – category overrides and visibility", "V/G"),
+            new(FiltersKey, $"Filters ({t.GetFilters().Count}) – with their overrides and visibility", "V/G"),
+        };
+        foreach (var id in t.GetTemplateParameterIds())
+        {
+            var p = FindParam(t, id);
+            var name = p?.Definition.Name ?? id.Id().ToString();
+            list.Add(new TemplateSetting(id.Id().ToString(), name, "Parameter"));
+        }
+        return list.GroupBy(s => s.Key).Select(g => g.First()).OrderBy(s => s.Kind == "V/G" ? 0 : 1).ThenBy(s => s.Label).ToList();
+    }
+
+    private static Parameter? FindParam(View v, ElementId id)
+    {
+        var raw = id.Id();
+        if (raw < 0) return v.get_Parameter((BuiltInParameter)(int)raw);
+        foreach (Parameter p in v.Parameters) if (p.Id == id) return p;
+        return null;
+    }
+
+    /// <summary>Copies the chosen settings from the source template to each destination template; one Undo.</summary>
+    public static List<ReportRow> Transfer(Document doc, long sourceId, IReadOnlyList<long> destinationIds, IReadOnlyCollection<string> keys)
+    {
+        var report = new List<ReportRow>();
+        var src = doc.GetElement(sourceId.ToElementId()) as View ?? throw new InvalidOperationException("source template not found");
+        using var t = new Transaction(doc, "DocumentLink: template transfer");
+        t.Start();
+        foreach (var did in destinationIds)
+        {
+            if (doc.GetElement(did.ToElementId()) is not View dst || !dst.IsTemplate) { report.Add(new ReportRow($"template {did}", "skip", ReportResult.Error, "not a view template")); continue; }
+            if (dst.Id == src.Id) continue;
+            var dstIds = new HashSet<long>(dst.GetTemplateParameterIds().Select(i => i.Id()));
+            foreach (var key in keys)
+            {
+                try
+                {
+                    if (key == VgKey) report.Add(CopyCategories(doc, src, dst));
+                    else if (key == FiltersKey) report.Add(CopyFilters(src, dst));
+                    else
+                    {
+                        var id = long.Parse(key).ToElementId();
+                        var sp = FindParam(src, id);
+                        if (!dstIds.Contains(id.Id()) || FindParam(dst, id) is not { } dp)
+                        { report.Add(new ReportRow(dst.Name, sp?.Definition.Name ?? key, ReportResult.Warning, "this template type has no such setting – not forced")); continue; }
+                        if (sp is null) continue;
+                        if (dp.IsReadOnly) { report.Add(new ReportRow(dst.Name, dp.Definition.Name, ReportResult.Warning, "read-only on the destination")); continue; }
+                        CopyValue(sp, dp);
+                        report.Add(new ReportRow(dst.Name, dp.Definition.Name, ReportResult.Ok, sp.AsValueString() ?? sp.AsString() ?? ""));
+                    }
+                }
+                catch (Exception ex) { report.Add(new ReportRow(dst.Name, key, ReportResult.Error, ex.Message)); }
+            }
+        }
+        t.Commit();
+        return report;
+    }
+
+    private static void CopyValue(Parameter s, Parameter d)
+    {
+        switch (s.StorageType)
+        {
+            case StorageType.Integer: d.Set(s.AsInteger()); break;
+            case StorageType.Double: d.Set(s.AsDouble()); break;
+            case StorageType.String: d.Set(s.AsString() ?? ""); break;
+            case StorageType.ElementId: d.Set(s.AsElementId()); break;
+        }
+    }
+
+    /// <summary>Category visibility and graphic overrides for every category the destination can show.</summary>
+    private static ReportRow CopyCategories(Document doc, View src, View dst)
+    {
+        int n = 0, skipped = 0;
+        foreach (Category c in doc.Settings.Categories)
+        {
+            foreach (var cat in new[] { c }.Concat(c.SubCategories.Cast<Category>()))
+            {
+                var id = cat.Id;
+                if (!src.CanCategoryBeHidden(id) || !dst.CanCategoryBeHidden(id)) { skipped++; continue; }
+                try
+                {
+                    dst.SetCategoryHidden(id, src.GetCategoryHidden(id));
+                    dst.SetCategoryOverrides(id, src.GetCategoryOverrides(id));
+                    n++;
+                }
+                catch { skipped++; }
+            }
+        }
+        return new ReportRow(dst.Name, "V/G categories", ReportResult.Ok, $"{n} categories / sub-categories copied, {skipped} not applicable");
+    }
+
+    /// <summary>Same filters in the same order with the source's overrides and visibility; filters only on the destination are kept.</summary>
+    private static ReportRow CopyFilters(View src, View dst)
+    {
+        var n = 0;
+        foreach (var f in src.GetOrderedFilters())
+        {
+            if (!dst.IsFilterApplied(f)) dst.AddFilter(f);
+            dst.SetFilterOverrides(f, src.GetFilterOverrides(f));
+            dst.SetFilterVisibility(f, src.GetFilterVisibility(f));
+#if REVIT2024_OR_GREATER
+            dst.SetIsFilterEnabled(f, src.GetIsFilterEnabled(f));
+#endif
+            n++;
+        }
+        return new ReportRow(dst.Name, "filters", ReportResult.Ok, $"{n} filters copied with overrides");
+    }
+
+    /// <summary>View templates can't be duplicated with View.Duplicate; copying the element works (Revit adds a number to the name).</summary>
+    public static ElementId DuplicateTemplate(Document doc, View template) =>
+        ElementTransformUtils.CopyElements(doc, new List<ElementId> { template.Id }, doc, Transform.Identity, new CopyPasteOptions()).First();
+
+    // ---------- View Templates tab actions ----------
+
+    public static List<ReportRow> Apply(Document doc, IReadOnlyList<(long Id, string? NewName, bool Delete, bool Duplicate)> items)
+    {
+        var report = new List<ReportRow>();
+        using var t = new Transaction(doc, "DocumentLink: view templates");
+        t.Start();
+        foreach (var (id, newName, delete, duplicate) in items.Where(i => i.Duplicate))
+        {
+            try
+            {
+                var v = (View)doc.GetElement(id.ToElementId());
+                var copy = (View)doc.GetElement(DuplicateTemplate(doc, v));
+                if (!string.IsNullOrEmpty(newName)) copy.Name = newName;
+                report.Add(new ReportRow(copy.Name ?? "", "duplicated", ReportResult.Ok, $"from {v.Name}"));
+            }
+            catch (Exception ex) { report.Add(new ReportRow($"template {id}", "duplicate failed", ReportResult.Error, ex.Message)); }
+        }
+        // Two-pass rename for swaps.
+        var renames = items.Where(i => !i.Duplicate && !i.Delete && !string.IsNullOrEmpty(i.NewName))
+            .Select(i => (View: doc.GetElement(i.Id.ToElementId()) as View, i.NewName)).Where(x => x.View is not null && x.View.Name != x.NewName).ToList();
+        var k = 0;
+        foreach (var (v, _) in renames) { try { v!.Name = $"DL tmp {DateTime.Now:HHmmssfff} {k++}"; } catch { /* reported below */ } }
+        foreach (var (v, name) in renames)
+        {
+            try { v!.Name = name!; report.Add(new ReportRow(name!, "renamed", ReportResult.Ok)); }
+            catch (Exception ex) { report.Add(new ReportRow(name!, "rename failed", ReportResult.Error, ex.Message)); }
+        }
+        foreach (var (id, _, _, _) in items.Where(i => i.Delete))
+        {
+            var name = doc.GetElement(id.ToElementId())?.Name ?? id.ToString();
+            try { doc.Delete(id.ToElementId()); report.Add(new ReportRow(name, "deleted", ReportResult.Ok, "views using it keep their settings, without template")); }
+            catch (Exception ex) { report.Add(new ReportRow(name, "delete failed", ReportResult.Error, ex.Message)); }
+        }
+        t.Commit();
+        return report;
+    }
+}

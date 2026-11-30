@@ -135,8 +135,12 @@ public sealed partial class ViewsViewModel : ObservableObject
 
     public Func<Window?>? Owner { get; set; }
 
+    /// <summary>View Templates + Template Transfer tabs.</summary>
+    public TemplatesViewModel Templates { get; }
+
     public ViewsViewModel()
     {
+        Templates = new TemplatesViewModel(() => Owner?.Invoke());
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
     }

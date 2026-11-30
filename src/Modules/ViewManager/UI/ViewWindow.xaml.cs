@@ -18,11 +18,21 @@ public partial class ViewWindow : Window
         TitleText.Text = $"Views · {AddinInfo.Version}";
         _vm.Owner = () => this;
         DataContext = _vm;
-        Loaded += async (_, _) => await _vm.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            await _vm.LoadAsync();
+            await _vm.Templates.LoadAsync();
+        };
+        // The bottom Apply bar belongs to the Views tab; the template tabs have their own.
+        Tabs.SelectionChanged += (_, e) =>
+        {
+            if (e.OriginalSource == Tabs) BottomBar.Visibility = Tabs.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SetSelection(Grid.SelectedItems.OfType<ViewRow>());
+    private void TemplateGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Templates.SetSelection(TemplateGrid.SelectedItems.OfType<TemplateRow>());
 
     /// <summary>Double-click on the row header area / read-only cells opens the view.</summary>
     private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -41,8 +51,8 @@ public partial class ViewWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
-        if (_vm.PendingCount > 0 &&
-            MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+        if (_vm.PendingCount + _vm.Templates.PendingCount > 0 &&
+            MessageBox.Show(this, $"{_vm.PendingCount + _vm.Templates.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();
