@@ -38,7 +38,7 @@ function Add-TrxResults([string]$trxDir, [string]$label) {
             if ($r.outcome -ne "Passed") {
                 $script:failed++
                 $msg = ($r.Output.ErrorInfo.Message -replace "\r?\n", " ")
-                if ($msg.Length -gt 300) { $msg = $msg.Substring(0, 300) + "…" }
+                if ($msg.Length -gt 300) { $msg = $msg.Substring(0, 300) + "..." }
             }
             $script:rows.Add("| $label | $($r.testName) | $($r.outcome) | $($r.duration) | $msg |")
             $std = $r.Output.StdOut
@@ -57,7 +57,7 @@ if (Test-Path $unitProj) {
     $dir = Join-Path $results "L1"
     dotnet test $unitProj -c Release --logger "trx" --results-directory $dir @filterArg
     Add-TrxResults $dir "L1"
-} else { Write-Warning "Unit test project not found yet ($unitProj) — create it in milestone T0." }
+} else { Write-Warning "Unit test project not found yet ($unitProj) - create it in milestone T0." }
 
 # --- L2: tests inside Revit, one run per version ---
 if (-not $SkipRevit) {
@@ -72,7 +72,7 @@ if (-not $SkipRevit) {
             dotnet test $revitProj -c Release -p:RevitVersion=$v --logger "trx" --results-directory $dir @filterArg
             Add-TrxResults $dir "R$v"
         }
-    } else { Write-Warning "Revit test project not found yet ($revitProj) — create it in milestone T0." }
+    } else { Write-Warning "Revit test project not found yet ($revitProj) - create it in milestone T0." }
 }
 
 # --- Budgets (tests/budgets.json: { "<test>/<step>": maxMs }) ---
@@ -92,7 +92,7 @@ $commit = (git -C $root rev-parse --short HEAD) 2>$null
 $branch = (git -C $root rev-parse --abbrev-ref HEAD) 2>$null
 $report = Join-Path $outDir "$($stamp)_R$($Versions -join '-').md"
 @(
-    "# Automated test run — $stamp",
+    "# Automated test run - $stamp",
     "",
     "- Commit ``$commit`` on ``$branch``; Revit versions: $($Versions -join ', '); filter: '$Filter'",
     "- Result: **$(if ($failed -eq 0) { 'all passed' } else { "$failed failed" })**",
