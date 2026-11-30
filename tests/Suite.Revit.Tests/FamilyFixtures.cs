@@ -44,6 +44,58 @@ public static class FamilyFixtures
         return path;
     }
 
+    /// <summary>
+    /// host_v1.rfa: Generic Model "DL_Host" with 2 instances of the nested family "DL_Nested"
+    /// (DL_NestText = instance text, DL_NestLen = type length) and two own parameters (DL_HostText, DL_HostLen).
+    /// </summary>
+    public static string HostFamily(Application app)
+    {
+        var path = Path.Combine(Fixtures.Folder, $"host_v{Version}.rfa");
+        if (File.Exists(path)) return path;
+        var template = FindTemplate(app);
+        var dir = Path.Combine(Fixtures.Folder, $"host_v{Version}");
+        Directory.CreateDirectory(dir);
+
+        var nestedPath = Path.Combine(dir, "DL_Nested.rfa");
+        var nested = app.NewFamilyDocument(template);
+        try
+        {
+            using (var t = new Transaction(nested, "Parameters"))
+            {
+                t.Start();
+                var fm = nested.FamilyManager;
+                if (fm.Types.Size == 0) fm.NewType("DL_Nested");
+                fm.AddParameter("DL_NestText", GroupTypeId.Data, SpecTypeId.String.Text, true);
+                fm.AddParameter("DL_NestLen", GroupTypeId.Geometry, SpecTypeId.Length, false);
+                t.Commit();
+            }
+            nested.SaveAs(nestedPath, new SaveAsOptions { OverwriteExistingFile = true });
+        }
+        finally { nested.Close(false); }
+
+        var host = app.NewFamilyDocument(template);
+        try
+        {
+            using (var t = new Transaction(host, "Nest"))
+            {
+                t.Start();
+                var fm = host.FamilyManager;
+                if (fm.Types.Size == 0) fm.NewType("DL_Host");
+                fm.AddParameter("DL_HostText", GroupTypeId.Data, SpecTypeId.String.Text, true);
+                fm.AddParameter("DL_HostLen", GroupTypeId.Geometry, SpecTypeId.Length, false);
+                host.LoadFamily(nestedPath, out Family fam);
+                var symbol = (FamilySymbol)host.GetElement(fam.GetFamilySymbolIds().First());
+                symbol.Activate();
+                host.FamilyCreate.NewFamilyInstance(XYZ.Zero, symbol, Autodesk.Revit.DB.Structure.StructuralType.NonStructural);
+                host.FamilyCreate.NewFamilyInstance(new XYZ(5, 0, 0), symbol, Autodesk.Revit.DB.Structure.StructuralType.NonStructural);
+                t.Commit();
+            }
+            host.SaveAs(path, new SaveAsOptions { OverwriteExistingFile = true });
+        }
+        finally { host.Close(false); }
+        return path;
+    }
+
     private static string FindTemplate(Application app)
     {
         var roots = new[] { app.FamilyTemplatePath, @"C:\ProgramData\Autodesk\RVT " + app.VersionNumber + @"\Family Templates" }
