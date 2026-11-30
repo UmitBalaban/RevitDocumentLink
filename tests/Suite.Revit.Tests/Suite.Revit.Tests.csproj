@@ -1,0 +1,40 @@
+<Project>
+  <!--
+    L2 tests that run inside Revit (NUnit + ricaun.RevitTest.TestAdapter).
+    dotnet test tests/Suite.Revit.Tests -c Release -p:RevitVersion=2025
+    The adapter opens the matching Revit, runs the tests in it and closes it (Revit must be closed beforehand).
+    Shares the add-in's per-version build settings (TargetFramework, defines, obj/bin per version).
+  -->
+  <Import Project="..\..\src\Directory.Build.props" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+  <Import Project="..\..\src\Revit.props" />
+
+  <PropertyGroup>
+    <RootNamespace>DocumentLink.Tests.Revit</RootNamespace>
+    <AssemblyName>DocumentLink.Revit.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <UseWPF>true</UseWPF>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ricaun.RevitTest: which Revit to open, and close it when the run is done -->
+    <AssemblyMetadata Include="NUnit.Version" Value="$(RevitVersion)" />
+    <AssemblyMetadata Include="NUnit.Open" Value="true" />
+    <AssemblyMetadata Include="NUnit.Close" Value="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <PackageReference Include="ricaun.RevitTest.TestAdapter" Version="1.11.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Suite.Core\Suite.Core.csproj" />
+    <ProjectReference Include="..\..\src\Suite.Revit\Suite.Revit.csproj" />
+  </ItemGroup>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+</Project>
