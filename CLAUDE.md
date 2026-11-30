@@ -1,4 +1,6 @@
-# DocumentLink — notes for Claude Code
+# DocumentLink Suite — notes for Claude Code
+
+**Scope:** this repo is growing from DocumentLink into a five-module suite (DocumentLink, SheetBuilder, ViewManager, ParamManager, FamilyManager). Start with `docs/suite/00_SUITE_OVERVIEW.md`; work plan in `docs/suite/60_SUITE_MILESTONES.md` (phase S0 restructure comes after DocumentLink M0–M1). Before every milestone read the newest files in `test-reports/` and fix open issues first; after every manual test write a report there from `test-reports/_template.md`.
 
 Revit **2023–2026** add-in (C# 12, WPF; .NET Framework 4.8 for 2023/2024, .NET 8 for 2025/2026), UI in English, that round-trips model data to Excel. Specs live in `docs/` (product decisions: `docs/09_DECISIONS.md`); work plan and acceptance tests in `docs/05_AGENT_INSTRUCTIONS.md` — follow its milestones in order and stop after each one.
 
@@ -10,7 +12,7 @@ Revit **2023–2026** add-in (C# 12, WPF; .NET Framework 4.8 for 2023/2024, .NET
 - Runtime log: `%AppData%\DocumentLink\Logs\<date>.log` — read it after every manual Revit test.
 
 ## Rules
-- Original work only: never copy or decompile DiRoots (or any other vendor's) code, XAML, icons, texts or templates. The `docs/` specs are the source of truth.
+- Original work only: never copy or decompile DiRoots (or any other vendor's) code, XAML, icons, texts or templates. The `docs/` specs are the source of truth. Allowed references are listed in `docs/suite/70_REFERENCE_SOURCES.md` (public docs, black-box behaviour on our own models, Revit API docs).
 - Every Revit API call goes through `Infrastructure/RevitTask.RunAsync`; ViewModels hold ids/UniqueIds/ParamKeys, never `Element`/`Parameter`/`Document`.
 - `Core/Excel` and `Core/Models` must stay free of Revit types so they are unit-testable.
 - Version differences go through `Infrastructure/Compat.cs` (`id.Id()`, `long.ToElementId()`, `Compat.IsDarkTheme()`); never call `ElementId.Value`/`IntegerValue`/`new ElementId(long)` directly. Use `#if REVIT2024_OR_GREATER` etc. only inside Compat or for whole features. `ForgeTypeId` units everywhere (available since 2022), never `DisplayUnitType`.

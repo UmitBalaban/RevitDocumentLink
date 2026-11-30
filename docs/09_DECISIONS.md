@@ -11,3 +11,9 @@
 | 7 | OpenXml/ClosedXML DLL clash with other add-ins on 2023/2024: tested on the other Revit versions during M2; if it occurs, merge/internalize the Excel libraries. | 2026-11-03 |
 | 8 | Distribution: **in-house only** for now. No code signing, installer or Autodesk Store until that changes. | 2026-11-03 |
 | 9 | Google Drive/Sheets, Morta, Panel tab: not in v1. | 2026-11-03 |
+| 10 | The repo becomes a **five-module suite** with DocumentLink as its first module and shared Core/Revit/UI projects (see `docs/suite/00_SUITE_OVERVIEW.md`). Same repo (`RevitDocumentLink`). | 2026-11-30 |
+| 11 | Module order: DocumentLink v1 → ParamManager → ViewManager (+ Align Views) → SheetBuilder → FamilyManager. | 2026-11-30 |
+| 12 | Clean-room: specs from public docs + black-box tests on our own models; no decompiling of reference tools (`docs/suite/70_REFERENCE_SOURCES.md`). | 2026-11-30 |
+| 13 | Test feedback lives in `test-reports/` (one report per milestone and Revit version, with timings). | 2026-11-30 |
+| — | **Open:** final suite name and module names (working names: DocumentLink, SheetBuilder, ViewManager, ParamManager, FamilyManager). | — |
+| — | **Open:** ribbon — own suite tab (default in 00) vs. Add-Ins tab (decision 5). Decide before S0. | — |
