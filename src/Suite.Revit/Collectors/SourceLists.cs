@@ -106,13 +106,25 @@ public static partial class ElementSource
 
     /// <summary>
     /// The workbook's sheets: one per schedule on the Schedules tab (named after the schedule),
-    /// otherwise one per category (or one "Data" sheet).
+    /// otherwise one per category (or one "Data" sheet). On the Spatial tab a checked Rooms / Spaces category
+    /// without elements still gets an empty sheet: the template for creating new rooms / spaces in Excel.
     /// </summary>
     public static List<(string Name, List<long> Ids)> PlanSheets(UIApplication app, ExportRequest req)
     {
+        var doc = app.ActiveUIDocument.Document;
+        if (req.Tab == SourceTab.Spatial && !req.SingleSheet)
+        {
+            var plan = ValueReader.PlanSheets(Collect(app, req), false);
+            foreach (var bic in new[] { BuiltInCategory.OST_Rooms, BuiltInCategory.OST_MEPSpaces })
+            {
+                var cat = Category.GetCategory(doc, bic);
+                if (cat is not null && req.CategoryIds.Contains(cat.Id.Id()) && plan.All(p => p.Name != cat.Name))
+                    plan.Add((cat.Name, new List<long>()));
+            }
+            return plan;
+        }
         if (req.Tab != SourceTab.Schedules || req.SingleSheet)
             return ValueReader.PlanSheets(Collect(app, req), req.SingleSheet);
-        var doc = app.ActiveUIDocument.Document;
         return req.ScheduleIds
             .Select(id => (doc.GetElement(id.ToElementId())?.Name ?? id.ToString(), ScheduleElementIds(doc, id)))
             .Where(p => p.Item2.Count > 0)

@@ -27,6 +27,12 @@ public static class DiffEngine
                 }
                 if (e is null)
                 {
+                    // No UniqueId and no Element Id: a new row (creates a room / space on Rooms / Spaces sheets).
+                    if (string.IsNullOrEmpty(row.UniqueId) && row.ElementId <= 0)
+                    {
+                        changes.AddRange(SpatialCreate.Plan(doc, sheet, row, sheet.Rows.IndexOf(row), culture));
+                        continue;
+                    }
                     changes.Add(Make(sheet, row, null, sheet.Columns[0], CellKind.ReadOnly, "", row.ElementId.ToString(),
                         ChangeStatus.Error, "element not found in this model"));
                     continue;

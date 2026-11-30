@@ -69,13 +69,20 @@ if (-not $SkipRevit) {
         foreach ($v in $Versions) {
             Write-Host "=== L2 Revit $v ===" -ForegroundColor Cyan
             $dir = Join-Path $results "R$v"
-            # Revit loads the installed add-in at startup, so the installed DLLs must be the ones under test.
-            dotnet build (Join-Path $root "src\Suite.App\Suite.App.csproj") -c Release -p:RevitVersion=$v -v q -nologo
-            if ($LASTEXITCODE -ne 0) { throw "Build/deploy of the add-in for Revit $v failed." }
+            # The installed add-in must not load during L2: an older DocumentLink.*.dll would shadow the one under test
+            # (MissingMethodException), and a rebuilt unsigned DLL makes Revit wait on its "Unsigned Add-In" dialog.
+            # The manifest is parked for the run and put back afterwards; the tests load their own copies of the DLLs.
+            $addin  = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$v\DocumentLink.addin"
+            $parked = "$addin.l2-parked"
+            if (Test-Path $addin) { Move-Item $addin $parked -Force }
             # Tests append TIMING lines here (the adapter does not put test output into the .trx).
             $timingFile = Join-Path $env:LOCALAPPDATA "DocumentLink\TestTimings\R$v.txt"
             Remove-Item $timingFile -ErrorAction SilentlyContinue
-            dotnet test $revitProj -c Release -p:RevitVersion=$v --logger "trx" --results-directory $dir @filterArg
+            try {
+                dotnet test $revitProj -c Release -p:RevitVersion=$v --logger "trx" --results-directory $dir @filterArg
+            } finally {
+                if (Test-Path $parked) { Move-Item $parked $addin -Force }
+            }
             Add-TrxResults $dir "R$v"
             if (Test-Path $timingFile) {
                 foreach ($line in (Get-Content $timingFile)) { if ($line -match "^TIMING ") { $timings.Add("R$v $line") } }

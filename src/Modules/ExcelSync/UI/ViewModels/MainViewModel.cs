@@ -354,14 +354,6 @@ public partial class MainViewModel : ObservableObject
         if (profile is not null) keepChecked = ProfileCategoryIds(profile);
         _categoriesTab = Tab;
         ApplySourceGrouping();
-        if (Tab is SourceTab.Spatial) // TODO(M5b)
-        {
-            Categories.Clear();
-            EmptyText = "This tab comes in a later milestone.";
-            AfterCategoriesChanged(rescan: true);
-            return;
-        }
-
         await Busy($"Reading {SourceListTitle.ToLowerInvariant()}…", async () =>
         {
             var tab = Tab;
@@ -370,6 +362,7 @@ public partial class MainViewModel : ObservableObject
             {
                 SourceTab.Elements => ElementSource.ListTypes(app, scope),
                 SourceTab.Schedules => ElementSource.ListSchedules(app, scope),
+                SourceTab.Spatial => ElementSource.ListSpatial(app, scope),
                 SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope),
                 _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope),
             });
@@ -429,8 +422,23 @@ public partial class MainViewModel : ObservableObject
             var (infos, fields) = await RevitTask.RunAsync(app =>
             {
                 var doc = app.ActiveUIDocument.Document;
-                var i = ParameterScanner.Scan(doc, ElementSource.Collect(app, req));
-                var f = req.Tab == SourceTab.Schedules ? ElementSource.ScheduleFields(doc, req.ScheduleIds) : null;
+                var elements = ElementSource.Collect(app, req);
+                var i = ParameterScanner.Scan(doc, elements);
+                if (req.Tab == SourceTab.Spatial && elements.Count == 0)
+                {
+                    // No rooms / spaces yet: offer the parameters of a temporary one, so an empty template can be exported.
+                    var spaces = (long)(int)Autodesk.Revit.DB.BuiltInCategory.OST_MEPSpaces;
+                    var rooms = (long)(int)Autodesk.Revit.DB.BuiltInCategory.OST_Rooms;
+                    var bic = req.CategoryIds.Contains(spaces) && !req.CategoryIds.Contains(rooms)
+                        ? Autodesk.Revit.DB.BuiltInCategory.OST_MEPSpaces : Autodesk.Revit.DB.BuiltInCategory.OST_Rooms;
+                    i = SpatialCreate.ScanTemplate(doc, bic);
+                }
+                var f = req.Tab switch
+                {
+                    SourceTab.Schedules => ElementSource.ScheduleFields(doc, req.ScheduleIds),
+                    SourceTab.Spatial => ElementSource.SpatialDefaultFields.Select(b => (b.ToString(), "")).ToList(),
+                    _ => null,
+                };
                 return (i, f);
             });
             if (version != _scanVersion) return;
@@ -439,7 +447,7 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
-    /// <summary>Schedules tab: pre-selects the schedule's fields in column order (only when nothing is selected yet).</summary>
+    /// <summary>Schedules / Spatial: pre-selects the schedule's fields (or Number, Name, Level, Phase) in order, only when nothing is selected yet.</summary>
     private void SelectScheduleFields(List<(string BuiltIn, string Name)> fields)
     {
         var added = 0;
@@ -749,11 +757,6 @@ public partial class MainViewModel : ObservableObject
 
     private bool CheckExportable()
     {
-        if (Tab is SourceTab.Spatial)
-        {
-            MessageBox.Show("Export from this tab comes in a later milestone.", "DocumentLink");
-            return false;
-        }
         if (!Categories.Any(c => c.IsChecked))
         {
             MessageBox.Show("Please select at least one category.", "DocumentLink");

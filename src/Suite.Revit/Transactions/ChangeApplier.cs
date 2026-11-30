@@ -15,9 +15,10 @@ public static class ChangeApplier
     /// </summary>
     private static readonly (string Name, Func<CellChange, bool> Match)[] Steps =
     {
+        ("new rooms and spaces", SpatialCreate.IsCreate),
         ("type parameters", c => c.Key.Scope == ParamScope.Type),
         ("instance parameters", c => c.Key.Scope == ParamScope.Instance && c.Key.Origin != ParamOrigin.Pseudo),
-        ("type changes", c => c.Key.Origin == ParamOrigin.Pseudo),
+        ("type changes", c => c.Key.Origin == ParamOrigin.Pseudo && !SpatialCreate.IsCreate(c)),
     };
 
     public static ApplyResult Apply(Document doc, IReadOnlyCollection<CellChange> changes, CultureInfo culture)
@@ -25,6 +26,7 @@ public static class ChangeApplier
         var selected = changes.Where(c => c.IsSelected && c.Status != ChangeStatus.Error).ToList();
         int ok = 0, fail = 0;
         var messages = new List<string>();
+        var created = new Dictionary<string, string>(); // temporary id of a new row → UniqueId of the created element
 
         using var group = new TransactionGroup(doc, "DocumentLink: import from Excel");
         group.Start();
@@ -47,7 +49,17 @@ public static class ChangeApplier
             {
                 try
                 {
-                    var e = doc.GetElement(c.UniqueId) ?? throw new InvalidOperationException("element not found");
+                    if (SpatialCreate.IsCreate(c))
+                    {
+                        // Later steps find the new element through its temporary id.
+                        created[c.UniqueId] = SpatialCreate.Create(doc, (SpatialNew)c.RawNewValue!).UniqueId;
+                        written.Add(c);
+                        continue;
+                    }
+                    if (c.UniqueId.StartsWith(SpatialCreate.TempPrefix, StringComparison.Ordinal) && !created.ContainsKey(c.UniqueId))
+                        throw new InvalidOperationException("the new room / space was not created");
+                    var uid = created.TryGetValue(c.UniqueId, out var real) ? real : c.UniqueId;
+                    var e = doc.GetElement(uid) ?? throw new InvalidOperationException("element not found");
                     ValueWriter.Write(e, c.Key, c.RawNewValue, culture);
                     written.Add(c);
                 }
