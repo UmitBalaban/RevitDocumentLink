@@ -26,6 +26,11 @@ public class HealthTests
             using (var t = new Transaction(famDoc, "Seed"))
             {
                 t.Start();
+                // The overlap warning must stay in the document but must not open Revit's modal warning dialog (it hangs the test run).
+                var options = t.GetFailureHandlingOptions();
+                options.SetForcedModalHandling(false);
+                options.SetFailuresPreprocessor(new KeepWarnings());
+                t.SetFailureHandlingOptions(options);
                 var plane = SketchPlane.Create(famDoc, Plane.CreateByNormalAndOrigin(XYZ.BasisZ, XYZ.Zero));
                 var line = Line.CreateBound(XYZ.Zero, new XYZ(3, 0, 0));
                 famDoc.FamilyCreate.NewModelCurve(line, plane);
@@ -35,6 +40,11 @@ public class HealthTests
             famDoc.LoadFamily(doc, new Reload());
         }
         finally { famDoc.Close(false); }
+    }
+
+    private sealed class KeepWarnings : IFailuresPreprocessor
+    {
+        public FailureProcessingResult PreprocessFailures(FailuresAccessor a) => FailureProcessingResult.Continue;
     }
 
     private sealed class Reload : IFamilyLoadOptions
