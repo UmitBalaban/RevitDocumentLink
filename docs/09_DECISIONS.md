@@ -36,3 +36,6 @@
 | 32 | Placeholders tab reuses the Sheets table: the same grid moves into the tab and binds to a placeholder model (title block / views / revisions columns hidden). Convert = new sheet from a template or empty, takes the placeholder's number, name and values, placeholder deleted, one Undo. | 2026-11-30 |
 | 33 | Sheets and Placeholders get a plain .xlsx round-trip (Element Id column; rows without id create new ones). | 2026-11-30 |
 | 34 | Module profiles: one shared ProfileBar (Suite.UI) + ModuleProfileStore (JSON per profile in %AppData%\DocumentLink\Profiles\Modules\<module>, import/export for team shares, last profile reloads). Sheets and Views use it; Excel Sync keeps its own (older) profile format. | 2026-12-01 |
+| 35 | Families window: left panel = categories with counts + kind filter (loadable / system / model groups / assemblies) + scope (whole model / active view / selection). | 2026-12-01 |
+| 36 | Library export default for an existing file: overwrite and move the old file to `_backup\<date>\` (max 10 backups per family). | 2026-12-01 |
+| 37 | Family library folders are set in the window and stored per user (settings), and go into module profiles so a team can share them. | 2026-12-01 |
