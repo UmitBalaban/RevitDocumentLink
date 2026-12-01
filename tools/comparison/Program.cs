@@ -81,7 +81,7 @@ var rows = new List<string[]>
 
     R("Families","FamilyReviser > Edit","Batch rename families / types (find-replace, prefix/suffix, scope, Excel)","Var","Var","0.26.0: + regex, name builder, takas (A↔B), tek Undo","-","",""),
     R("Families","FamilyReviser > Edit","Element IDs to CSV","Var","Var","0.26.0; ayrıca örnekleri Revit'te seçme","-","",""),
-    R("Families","FamilyReviser > Worksets","Assign worksets per family, rules (save / open), manage worksets","Var","Planlı","F2","Tamamla","P1","M"),
+    R("Families","FamilyReviser > Worksets","Assign worksets per family, rules (save / open), manage worksets","Var","Var","0.27.0: + begins/ends with, parametre alanı, kural önizlemesi (isabet sayısı)","-","",""),
     R("Families","FamilyReviser > Export","Export families to repositories (backups, group by category, subfolder depth)","Var","Planlı","F3","Tamamla","P1","L"),
     R("Families","FamilyReviser > Export","Families of linked models, 259-char path check","Var","Planlı","F3","Tamamla","P2","M"),
     R("Families","FamilyReviser > Import","Load families from repositories (tree, versions)","Var","Planlı","F3","Tamamla","P1","M"),
@@ -109,7 +109,7 @@ var headers = new[] { "Modül", "DiRoots ürünü > sayfa", "Özellik", "DiRoots
 var sum = wb.AddWorksheet("Özet");
 sum.Cell(1, 1).Value = "DocumentLink – DiRoots karşılaştırması";
 sum.Cell(1, 1).Style.Font.SetBold().Font.FontSize = 14;
-sum.Cell(2, 1).Value = $"Hazırlanma: {DateTime.Today:yyyy-MM-dd} · DocumentLink 0.26.0 · Kaynak: docs.dirootsone.diroots.com (SheetLink, ParaManager, ViewManager, ViewAligner, SheetGen, FamilyReviser)";
+sum.Cell(2, 1).Value = $"Hazırlanma: {DateTime.Today:yyyy-MM-dd} · DocumentLink 0.27.0 · Kaynak: docs.dirootsone.diroots.com (SheetLink, ParaManager, ViewManager, ViewAligner, SheetGen, FamilyReviser)";
 sum.Cell(2, 1).Style.Font.FontColor = XLColor.Gray;
 string[] sh = { "Modül", "Özellik", "Var", "Kısmen", "Yok", "Planlı", "Bizde fazla", "Tamamlanacak", "P1", "P2", "P3", "Ertele", "Yapma" };
 for (var c = 0; c < sh.Length; c++) Head(sum.Cell(4, c + 1), sh[c]);
