@@ -126,7 +126,9 @@ public static partial class ElementSource
         if (req.Tab != SourceTab.Schedules || req.SingleSheet)
             return ValueReader.PlanSheets(Collect(app, req), req.SingleSheet);
         return req.ScheduleIds
-            .Select(id => (doc.GetElement(id.ToElementId())?.Name ?? id.ToString(), ScheduleElementIds(doc, id)))
+            .Select(id => (doc.GetElement(id.ToElementId())?.Name ?? id.ToString(),
+                req.ByType ? TypesOf(ScheduleElementIds(doc, id).Select(i => doc.GetElement(i.ToElementId())).Where(e => e is not null)).Select(t => t.Id.Id()).ToList()
+                           : ScheduleElementIds(doc, id)))
             .Where(p => p.Item2.Count > 0)
             .ToList();
     }

@@ -155,6 +155,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _showReadOnly = true;
     [ObservableProperty] private int _groupModeIndex;
     [ObservableProperty] private bool _sortByType;
+    /// <summary>Export by type: one row per type, type parameters only (comparison 2026-12-01, P1).</summary>
+    [ObservableProperty] private bool _exportByType;
+    public bool CanExportByType => Tab != SourceTab.Spatial;
     [ObservableProperty] private bool _singleSheet;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _busyText = "Ready";
@@ -267,6 +270,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnTabChanged(SourceTab value)
     {
+        OnPropertyChanged(nameof(CanExportByType));
         var state = State(value);
         _selectedSet = new HashSet<ParamRow>(state.Selected);
         Selected.Clear();
@@ -894,7 +898,9 @@ public partial class MainViewModel : ObservableObject
                 CanCancel = false;
 
                 SettingsStore.Current.LastExportFolder = Path.GetDirectoryName(path);
-                SettingsStore.AddRecent(path);
+                var dropped = req.ByType ? req.Parameters.Count(k => k.Scope == ParamScope.Instance) : 0;
+                Status = $"Exported {sheets.Sum(s => s.Rows.Count):N0} {(req.ByType ? "types" : "elements")} to {Path.GetFileName(path)}" +
+                         (dropped > 0 ? $" – {dropped} instance parameters left out (Export by type has type parameters only)" : "");
                 Status = $"Exported {sheets.Sum(s => s.Rows.Count):N0} elements to {Path.GetFileName(path)}";
                 Log.Info($"Export: {sheets.Count} sheets, {sheets.Sum(s => s.Rows.Count)} rows, {columns.Count} columns → {path}");
                 if (ExportOpenFile)
@@ -1070,7 +1076,7 @@ public partial class MainViewModel : ObservableObject
 
         return new Profile
         {
-            Name = name, Tab = Tab, Scope = Scope, SortByType = SortByType, SingleSheet = SingleSheet,
+            Name = name, Tab = Tab, Scope = Scope, SortByType = SortByType, SingleSheet = SingleSheet, ByType = ExportByType,
             Sources = sources,
             // missing (greyed) parameters are part of Selected, so they stay in the profile
             Parameters = Selected.Select(s => new ProfileParameter { Key = s.Info.Key.ToString(), Name = s.Info.Name }).ToList(),
@@ -1211,6 +1217,7 @@ public partial class MainViewModel : ObservableObject
         finally { _quietProfileChange = false; }
 
         SortByType = p.SortByType;
+        ExportByType = p.ByType;
         SingleSheet = p.SingleSheet;
         ExportInstructions = p.IncludeInstructions;
         ExportProtect = p.ProtectReadOnly;
@@ -1260,6 +1267,7 @@ public partial class MainViewModel : ObservableObject
         // greyed parameters (not on any element) are kept in the list and the profile, but not exported
         Parameters = Selected.Where(s => !s.IsMissing).Select(s => s.Info.Key).ToList(),
         SortByType = SortByType,
+        ByType = ExportByType && CanExportByType,
         SingleSheet = SingleSheet,
     };
 

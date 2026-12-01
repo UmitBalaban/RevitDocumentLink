@@ -70,10 +70,16 @@ public static partial class ElementSource
         };
 
         var list = elements.Distinct(new IdComparer()).ToList();
+        if (req.ByType) return TypesOf(list);
         return req.SortByType
             ? list.OrderBy(e => e.Category?.Name).ThenBy(e => e.GetTypeId().Id()).ThenBy(e => e.Id.Id()).ToList()
             : list.OrderBy(e => e.Category?.Name).ThenBy(e => FamilyName(e)).ThenBy(e => e.Id.Id()).ToList();
     }
+
+    /// <summary>Export by type (DiRoots "Export by Type ID"): one row per type of the elements; the type itself is the row.</summary>
+    public static List<Element> TypesOf(IEnumerable<Element> elements) =>
+        elements.Select(ParamResolver.GetType).OfType<ElementType>().Cast<Element>().Distinct(new IdComparer())
+            .OrderBy(t => t.Category?.Name).ThenBy(t => FamilyName(t)).ThenBy(t => t.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
     /// <summary>Replaces Revit's selection with the elements and zooms to them. Returns the count.</summary>
     public static int SelectInRevit(UIApplication app, IEnumerable<Element> elements)
@@ -90,9 +96,9 @@ public static partial class ElementSource
 
     public static string FamilyName(Element e) =>
         e is FamilyInstance fi ? fi.Symbol.FamilyName
-        : (ParamResolver.GetType(e) as ElementType)?.FamilyName ?? "";
+        : (ParamResolver.TypeOf(e) as ElementType)?.FamilyName ?? "";
 
-    public static string TypeName(Element e) => ParamResolver.GetType(e)?.Name ?? "";
+    public static string TypeName(Element e) => ParamResolver.TypeOf(e)?.Name ?? "";
 
     /// <summary>Non-type elements in scope. An empty selection yields no elements (not the whole model).</summary>
     private static IEnumerable<Element> Scoped(UIDocument uidoc, ElementScope scope)

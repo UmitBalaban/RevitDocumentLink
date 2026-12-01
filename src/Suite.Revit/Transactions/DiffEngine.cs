@@ -47,7 +47,7 @@ public static class DiffEngine
                     var newText = Format(newRaw, culture);
                     var (current, kind) = ValueReader.Read(e, col.Key);
                     if (col.Key.Scope == ParamScope.Type && kind == CellKind.Type)
-                        typeCells.Add(new TypeCell(col.Key.ToString(), e.GetTypeId().Id(), newText));
+                        typeCells.Add(new TypeCell(col.Key.ToString(), ParamResolver.TypeOf(e)?.Id.Id() ?? -1, newText));
 
                     var oldText = Format(current, culture);
                     if (Same(oldText, newText, current, newRaw)) continue;
@@ -99,7 +99,7 @@ public static class DiffEngine
         ElementId = e?.Id.Id() ?? row.ElementId,
         Category = e?.Category?.Name ?? "",
         TypeName = e is null ? "" : TypeLabel(e),
-        TargetTypeId = e?.GetTypeId().Id() ?? -1,
+        TargetTypeId = e is null ? -1 : ParamResolver.TypeOf(e)?.Id.Id() ?? -1,
         Key = col.Key,
         ParameterName = col.Name,
         Kind = kind,

@@ -159,6 +159,8 @@ public sealed class ExportRequest
     public List<ParamKey> Parameters { get; init; } = new();
     public bool SortByType { get; init; }
     public bool SingleSheet { get; init; }
+    /// <summary>Export by type: one row per element type (types of the collected elements), type parameters only.</summary>
+    public bool ByType { get; init; }
 }
 
 /// <summary>A selected parameter in a profile: its key plus the name to show when the model doesn't have it.</summary>
@@ -186,6 +188,7 @@ public sealed class Profile
     public List<string>? ParameterKeys { get; set; }
     public bool SortByType { get; set; }
     public bool SingleSheet { get; set; }
+    public bool ByType { get; set; }
     public bool IncludeInstructions { get; set; } = true;
     public bool ProtectReadOnly { get; set; }
     public bool OpenFileAfterExport { get; set; } = true;

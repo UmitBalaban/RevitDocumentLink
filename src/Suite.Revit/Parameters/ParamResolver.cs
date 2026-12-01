@@ -51,7 +51,7 @@ public static class ParamResolver
     /// <summary>Returns the parameter on the element (instance key) or on its type (type key).</summary>
     public static Parameter? Find(Element element, ParamKey key)
     {
-        var host = key.Scope == ParamScope.Type ? GetType(element) : element;
+        var host = key.Scope == ParamScope.Type ? TypeOf(element) : element;
         if (host is null) return null;
         return key.Origin switch
         {
@@ -63,6 +63,9 @@ public static class ParamResolver
             _ => null,
         };
     }
+
+    /// <summary>The type that holds type parameters: the element itself when it is a type (Export by type rows).</summary>
+    public static Element? TypeOf(Element e) => e as ElementType ?? GetType(e);
 
     public static Element? GetType(Element e)
     {

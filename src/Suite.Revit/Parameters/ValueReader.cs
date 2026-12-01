@@ -10,7 +10,7 @@ public static class ValueReader
     /// <summary>Fixed columns followed by the selected parameters, in the user's order.</summary>
     public static List<ParamInfo> Columns(ExportRequest req, IReadOnlyDictionary<string, ParamInfo> infoByKey) =>
         ParamKey.Fixed.Select(FixedInfo)
-            .Concat(req.Parameters.Select(k => infoByKey.TryGetValue(k.ToString(), out var i) ? i : Unknown(k)))
+            .Concat(req.Parameters.Where(k => !req.ByType || k.Scope == ParamScope.Type).Select(k => infoByKey.TryGetValue(k.ToString(), out var i) ? i : Unknown(k)))
             .ToList();
 
     /// <summary>Splits the (already sorted) elements into worksheets: one per category, or one "Data" sheet.</summary>
