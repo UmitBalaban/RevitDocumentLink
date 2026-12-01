@@ -67,7 +67,7 @@ public static class ObjectStyleService
     /// Writes the rows that differ from the model (matched by Id). Bad values are reported and skipped; everything else
     /// goes into one transaction. Item = "Category / Subcategory".
     /// </summary>
-    public static List<ReportRow> Apply(Document doc, IReadOnlyList<ObjectStyleRow> edited)
+    public static List<ReportRow> Apply(Document doc, IReadOnlyList<ObjectStyleRow> edited, IReadOnlyList<ObjectStyleRow>? lineStyles = null)
     {
         var report = new List<ReportRow>();
         var current = Read(doc).ToDictionary(r => r.Id);
@@ -76,7 +76,9 @@ public static class ObjectStyleService
             .GroupBy(m => m.Name, StringComparer.OrdinalIgnoreCase).ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         using var t = new Transaction(doc, "DocumentLink: object styles");
         t.Start();
-        foreach (var e in edited)
+        var all = edited.ToList();
+        if (lineStyles is not null) all.AddRange(PrepareLineStyles(doc, lineStyles, current, report));
+        foreach (var e in all)
         {
             if (!current.TryGetValue(e.Id, out var now)) { report.Add(new ReportRow($"{e.Category} / {e.Subcategory}".TrimEnd(' ', '/'), "skipped", ReportResult.Warning, "category not in this model")); continue; }
             var label = now.Subcategory.Length == 0 ? now.Category : $"{now.Category} / {now.Subcategory}";
@@ -114,5 +116,47 @@ public static class ObjectStyleService
         t.Commit();
         if (report.Count == 0) report.Add(new ReportRow("Object Styles", "nothing changed", ReportResult.Ok));
         return report;
+    }
+
+    /// <summary>
+    /// Line Styles sheet rows: a row without Id (or with an Id that is not a line style) names a line style; a missing one is
+    /// created as a Lines subcategory. Returns the rows with their real Ids. Inside the caller's transaction.
+    /// </summary>
+    private static IEnumerable<ObjectStyleRow> PrepareLineStyles(Document doc, IReadOnlyList<ObjectStyleRow> rows,
+        Dictionary<long, ObjectStyleRow> current, List<ReportRow> report)
+    {
+        var lines = Category.GetCategory(doc, BuiltInCategory.OST_Lines);
+        var byName = new Dictionary<string, Category>(StringComparer.OrdinalIgnoreCase);
+        foreach (Category s in lines.SubCategories) byName[s.Name] = s;
+        var patterns = PatternNames(doc);
+        var result = new List<ObjectStyleRow>();
+        foreach (var r in rows)
+        {
+            if (r.Id != 0 && current.TryGetValue(r.Id, out var now) && now.Category == LineStyleTable.Lines)
+            {
+                if (!string.Equals(now.Subcategory, r.Subcategory, StringComparison.Ordinal))
+                    report.Add(new ReportRow($"Lines / {now.Subcategory}", "name", ReportResult.Warning, $"renaming line styles is not supported – '{r.Subcategory}' ignored"));
+                result.Add(r);
+                continue;
+            }
+            var label = $"Lines / {r.Subcategory}";
+            if (!byName.TryGetValue(r.Subcategory, out var cat))
+            {
+                try
+                {
+                    cat = doc.Settings.Categories.NewSubcategory(lines, r.Subcategory);
+                    byName[r.Subcategory] = cat;
+                    current[cat.Id.Id()] = Row(cat, "Model", LineStyleTable.Lines, cat.Name, patterns);
+                    report.Add(new ReportRow(label, "line style created", ReportResult.Ok));
+                }
+                catch (Exception ex) { report.Add(new ReportRow(label, "line style not created", ReportResult.Error, ex.Message)); continue; }
+            }
+            result.Add(new ObjectStyleRow
+            {
+                Id = cat.Id.Id(), Kind = r.Kind, Category = LineStyleTable.Lines, Subcategory = cat.Name,
+                Projection = r.Projection, Color = r.Color, Pattern = r.Pattern,
+            });
+        }
+        return result;
     }
 }

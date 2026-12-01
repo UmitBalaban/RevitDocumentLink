@@ -91,7 +91,7 @@ public enum ParamSortColumn { Name, DataType, Coverage }
 /// <summary>Main window state. Model / Annotation tabs end-to-end (M1 picker + M2/M3 baseline).</summary>
 public partial class MainViewModel : ObservableObject
 {
-    public const int PreviewTabIndex = 5;
+    public const int PreviewTabIndex = 6;
 
     public static IReadOnlyList<string> GroupModes { get; } = new[] { "Group: parameter group", "Group: none (A–Z)", "Group: kind" };
 
@@ -124,6 +124,7 @@ public partial class MainViewModel : ObservableObject
         new TabInfo { Name = "Elements" },
         new TabInfo { Name = "Schedules" },
         new TabInfo { Name = "Spatial" },
+        new TabInfo { Name = "Panels" },
         new TabInfo { Name = "Preview / Edit", Glyph = "▦" },
     };
 
@@ -157,7 +158,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _sortByType;
     /// <summary>Export by type: one row per type, type parameters only (comparison 2026-12-01, P1).</summary>
     [ObservableProperty] private bool _exportByType;
-    public bool CanExportByType => Tab != SourceTab.Spatial;
+    public bool CanExportByType => Tab is not (SourceTab.Spatial or SourceTab.Panels);
     [ObservableProperty] private bool _singleSheet;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private string _busyText = "Ready";
@@ -189,6 +190,8 @@ public partial class MainViewModel : ObservableObject
     public bool CanIncludeLinks => Tab is SourceTab.Model or SourceTab.Annotation or SourceTab.Spatial;
     partial void OnIncludeLinksChanged(bool value) { if (!_quietProfileChange) _ = LoadCategoriesAsync(); }
     public bool IsSchedulesTab => Tab == SourceTab.Schedules;
+    /// <summary>Keep formatting: schedules as Revit draws them, or panel schedules (one sheet per panel).</summary>
+    public bool CanKeepFormatting => Tab is SourceTab.Schedules or SourceTab.Panels;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _emptyText = "";
     [ObservableProperty] private ParamRow? _highlighted;
@@ -289,6 +292,7 @@ public partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanExportByType));
         OnPropertyChanged(nameof(IsSchedulesTab));
+        OnPropertyChanged(nameof(CanKeepFormatting));
         OnPropertyChanged(nameof(CanIncludeLinks));
         OnPropertyChanged(nameof(CanUseSectionBox));
         var state = State(value);
@@ -388,6 +392,7 @@ public partial class MainViewModel : ObservableObject
                 SourceTab.Elements => ElementSource.ListTypes(app, scope, box),
                 SourceTab.Schedules => ElementSource.ListSchedules(app, scope),
                 SourceTab.Spatial => ElementSource.ListSpatial(app, scope, links),
+                SourceTab.Panels => PanelSource.ListPanels(app, scope),
                 SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope, links, box),
                 _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope, links),
             });
@@ -406,6 +411,7 @@ public partial class MainViewModel : ObservableObject
             }
             EmptyText = items.Count > 0 ? ""
                 : scope == ElementScope.Selection ? "Nothing is selected in Revit. Select elements, then press ↻."
+                : tab == SourceTab.Panels ? "No electrical equipment in this scope."
                 : "No elements in this scope.";
             AfterCategoriesChanged(rescan: true);
             if (profile is not null) ReportProfileGaps(profile);
@@ -467,6 +473,7 @@ public partial class MainViewModel : ObservableObject
                 {
                     SourceTab.Schedules => ElementSource.ScheduleFields(doc, req.ScheduleIds),
                     SourceTab.Spatial => ElementSource.SpatialDefaultFields.Select(b => (b.ToString(), "")).ToList(),
+                    SourceTab.Panels => PanelSource.DefaultFields.Select(b => (b.ToString(), "")).ToList(),
                     _ => null,
                 };
                 return (i, f);
@@ -502,6 +509,7 @@ public partial class MainViewModel : ObservableObject
     {
         SourceTab.Elements => "Types",
         SourceTab.Schedules => "Schedules",
+        SourceTab.Panels => "Panels",
         _ => "Categories",
     };
 
@@ -509,7 +517,7 @@ public partial class MainViewModel : ObservableObject
     private void ApplySourceGrouping()
     {
         OnPropertyChanged(nameof(SourceListTitle));
-        var grouped = Tab is SourceTab.Elements or SourceTab.Schedules;
+        var grouped = Tab is SourceTab.Elements or SourceTab.Schedules or SourceTab.Panels;
         if (grouped == CategoriesView.GroupDescriptions.Count > 0) return;
         if (grouped) CategoriesView.GroupDescriptions.Add(new PropertyGroupDescription("Item.Group"));
         else CategoriesView.GroupDescriptions.Clear();
@@ -725,45 +733,62 @@ public partial class MainViewModel : ObservableObject
 
     // ---------- Project standards: Object Styles ----------
 
+    /// <summary>Project Standards workbook: Object Styles + Line Styles (editable) and Families (read-only).</summary>
     public async Task ExportObjectStylesAsync()
     {
-        var dlg = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "Object Styles.xlsx", Title = "Export Object Styles" };
+        var dlg = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "Project Standards.xlsx", Title = "Export project standards" };
         if (dlg.ShowDialog() != true) return;
         if (IsFileLocked(dlg.FileName)) { MessageBox.Show($"{Path.GetFileName(dlg.FileName)} is open in another program. Close it and try again.", "DocumentLink"); return; }
-        await Busy("Reading Object Styles…", async () =>
+        await Busy("Reading project standards…", async () =>
         {
-            var (rows, patterns, materials) = await RevitTask.RunAsync(app =>
+            var (rows, patterns, materials, types) = await RevitTask.RunAsync(app =>
             {
                 var doc = app.ActiveUIDocument.Document;
-                return (ObjectStyleService.Read(doc), ObjectStyleService.Patterns(doc), ObjectStyleService.Materials(doc));
+                return (ObjectStyleService.Read(doc), ObjectStyleService.Patterns(doc), ObjectStyleService.Materials(doc), HealthService.ListTypes(doc));
             });
-            var (cols, data) = ObjectStyleTable.ToGrid(rows, patterns, materials);
-            await Task.Run(() => GridExcel.Write(dlg.FileName, ObjectStyleTable.Sheet, cols, data));
-            Status = $"{rows.Count} object styles exported. Edit weights, colours (RGB 000-128-255), patterns or materials, then Import Object Styles.";
-            Log.Info($"Object Styles export: {rows.Count} rows -> {dlg.FileName}");
+            var (oc, od) = ObjectStyleTable.ToGrid(rows, patterns, materials);
+            var (lc, ld) = LineStyleTable.ToGrid(rows, patterns);
+            var (fc, fd) = FamilyListTable.ToGrid(types.Select(t => (t.Category, t.FamilyName, t.TypeName, t.Instances, t.IsInPlace)));
+            await Task.Run(() => GridExcel.Write(dlg.FileName, new[]
+            {
+                new GridSheet(ObjectStyleTable.Sheet, oc, od), new GridSheet(LineStyleTable.Sheet, lc, ld), new GridSheet(FamilyListTable.Sheet, fc, fd),
+            }));
+            Status = $"{rows.Count} object styles, {ld.Count} line styles, {fd.Count} family types exported. Edit, then Import project standards (a Line Styles row without Id creates a line style).";
+            Log.Info($"Project standards export: {rows.Count} object styles, {ld.Count} line styles, {fd.Count} types -> {dlg.FileName}");
             if (ExportOpenFile) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
         });
     }
 
     public async Task ImportObjectStylesAsync()
     {
-        var dlg = new OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", Title = "Import Object Styles" };
+        var dlg = new OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", Title = "Import project standards" };
         if (dlg.ShowDialog() != true) return;
-        List<ObjectStyleRow> rows;
-        List<string> problems;
-        try { (rows, problems) = ObjectStyleTable.FromGrid(GridExcel.Read(dlg.FileName, ObjectStyleTable.Sheet)); }
-        catch (Exception ex) { MessageBox.Show($"The workbook has no '{ObjectStyleTable.Sheet}' sheet from DocumentLink:\n{ex.Message}", "DocumentLink"); return; }
-        if (ChoiceDialog.Ask(DialogOwner, "Import Object Styles",
-                $"{rows.Count} rows read{(problems.Count > 0 ? $", {problems.Count} values skipped" : "")}. Changed values are written to the model in one Undo step.",
-                "Import", "Cancel") != 0) return;
-        await Busy("Writing Object Styles…", async () =>
+        var rows = new List<ObjectStyleRow>();
+        var lines = new List<ObjectStyleRow>();
+        var problems = new List<string>();
+        try
         {
-            var report = await RevitTask.RunAsync(app => ObjectStyleService.Apply(app.ActiveUIDocument.Document, rows));
+            var hasObjects = GridExcel.HasSheet(dlg.FileName, ObjectStyleTable.Sheet);
+            var hasLines = GridExcel.HasSheet(dlg.FileName, LineStyleTable.Sheet);
+            if (!hasObjects && !hasLines) throw new InvalidDataException($"No '{ObjectStyleTable.Sheet}' or '{LineStyleTable.Sheet}' sheet.");
+            if (hasObjects) { var (r, p) = ObjectStyleTable.FromGrid(GridExcel.Read(dlg.FileName, ObjectStyleTable.Sheet)); rows = r; problems.AddRange(p); }
+            if (hasLines) { var (r, p) = LineStyleTable.FromGrid(GridExcel.Read(dlg.FileName, LineStyleTable.Sheet)); lines = r; problems.AddRange(p); }
+        }
+        catch (Exception ex) { MessageBox.Show($"This is not a project standards workbook from DocumentLink:\n{ex.Message}", "DocumentLink"); return; }
+        var created = lines.Count(l => l.Id == 0);
+        if (ChoiceDialog.Ask(DialogOwner, "Import project standards",
+                $"{rows.Count} object styles and {lines.Count} line styles read{(created > 0 ? $" ({created} without Id: created when missing)" : "")}" +
+                $"{(problems.Count > 0 ? $", {problems.Count} values skipped" : "")}. Changed values are written to the model in one Undo step.",
+                "Import", "Cancel") != 0) return;
+        await Busy("Writing project standards…", async () =>
+        {
+            var report = await RevitTask.RunAsync(app => ObjectStyleService.Apply(app.ActiveUIDocument.Document, rows, lines));
             report.InsertRange(0, problems.Select(p => new Core.Staging.ReportRow("Workbook", "skipped", Core.Staging.ReportResult.Warning, p)));
             var set = report.Count(r => r.Result == Core.Staging.ReportResult.Ok && r.Action.EndsWith(" set"));
-            Status = $"Object Styles: {set} values changed.";
-            Log.Info($"Object Styles import: {set} values from {dlg.FileName}");
-            ReportWindow.Open(DialogOwner, "Object Styles import", report);
+            var made = report.Count(r => r.Action == "line style created");
+            Status = $"Project standards: {set} values changed{(made > 0 ? $", {made} line styles created" : "")}.";
+            Log.Info($"Project standards import: {set} values, {made} line styles from {dlg.FileName}");
+            ReportWindow.Open(DialogOwner, "Project standards import", report);
         });
     }
 
@@ -799,9 +824,32 @@ public partial class MainViewModel : ObservableObject
     public async Task OpenScheduleAsync(CategoryRow row)
     {
         var id = row.Item.Id;
+        if (Tab == SourceTab.Panels) { await OpenPanelScheduleAsync(id); return; }
         await Busy("Opening the schedule…", async () =>
             await RevitTask.RunAsync(app => { if (app.ActiveUIDocument.Document.GetElement(id.ToElementId()) is Autodesk.Revit.DB.View v) app.ActiveUIDocument.RequestViewChange(v); }));
     }
+
+    /// <summary>Panels tab: opens the panel's schedule; a panel without one gets it created first (as Revit's Create Panel Schedule does).</summary>
+    private async Task OpenPanelScheduleAsync(long panelId) =>
+        await Busy("Opening the panel schedule…", async () =>
+        {
+            var created = await RevitTask.RunAsync(app =>
+            {
+                var doc = app.ActiveUIDocument.Document;
+                var view = PanelSource.ScheduleOf(doc, panelId);
+                var made = view is null;
+                if (view is null)
+                {
+                    using var t = new Autodesk.Revit.DB.Transaction(doc, "DocumentLink: create panel schedule");
+                    t.Start();
+                    view = Autodesk.Revit.DB.Electrical.PanelScheduleView.CreateInstanceView(doc, panelId.ToElementId());
+                    t.Commit();
+                }
+                app.ActiveUIDocument.RequestViewChange(view);
+                return made;
+            });
+            Status = created ? "The panel had no schedule – one was created (Undo removes it)." : "Panel schedule opened.";
+        });
 
     [RelayCommand]
     private Task Isolate() => ViewToolAsync("Isolate");
@@ -974,6 +1022,22 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    /// <summary>Panels tab: each checked panel's schedule as Revit draws it, one sheet per panel (read-only file).</summary>
+    private async Task RunFormattedPanelExportAsync(string path)
+    {
+        var ids = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList();
+        if (ids.Count == 0) { MessageBox.Show("Check at least one panel.", "DocumentLink"); return; }
+        await Busy("Reading panel schedules…", async () =>
+        {
+            var tables = await RevitTask.RunAsync(app => ids.Select(id => PanelSource.ReadFormatted(app.ActiveUIDocument.Document, id)).ToList());
+            var removeUnits = RemoveUnitSymbols;
+            await Task.Run(() => ScheduleExcel.Write(path, tables, removeUnits: removeUnits));
+            Log.Info($"Formatted panel export: {tables.Count} panels -> {path}");
+            Status = $"{tables.Count} panel schedules exported with formatting (read-only, can't be imported back).";
+            if (ExportOpenFile) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        });
+    }
+
     private async Task RunExportAsync(string path)
     {
         SaveExportOptions();
@@ -983,6 +1047,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
         if (Tab == SourceTab.Schedules && KeepScheduleFormatting) { await RunFormattedScheduleExportAsync(path); return; }
+        if (Tab == SourceTab.Panels && KeepScheduleFormatting) { await RunFormattedPanelExportAsync(path); return; }
 
         var req = BuildRequest();
         var columns = ValueReader.Columns(req, _infoByKey);
@@ -1386,7 +1451,7 @@ public partial class MainViewModel : ObservableObject
     public static string SourceKey(SourceTab tab, CategoryItem i) => tab switch
     {
         SourceTab.Elements => $"{i.BuiltInName}|{i.Name}",
-        SourceTab.Schedules => i.Name,
+        SourceTab.Schedules or SourceTab.Panels => i.Name,
         _ => i.BuiltInName,
     };
 

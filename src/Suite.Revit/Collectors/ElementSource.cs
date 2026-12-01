@@ -65,6 +65,7 @@ public static partial class ElementSource
         {
             SourceTab.Elements when req.ElementIds.Count > 0 => req.ElementIds.Select(id => doc.GetElement(id.ToElementId())).Where(e => e is not null)!,
             SourceTab.Elements => Scoped(uidoc, req.Scope, req.SectionBoxOffsetMm).Where(e => typeSet.Contains(e.GetTypeId().Id())),
+            SourceTab.Panels => PanelSource.Collect(doc, req.CategoryIds),
             SourceTab.Schedules => req.ScheduleIds.SelectMany(id =>
                 new FilteredElementCollector(doc, id.ToElementId()).WhereElementIsNotElementType().ToElements()),
             _ => Scoped(uidoc, req.Scope, req.Tab == SourceTab.Model ? req.SectionBoxOffsetMm : null)
@@ -75,6 +76,7 @@ public static partial class ElementSource
 
         var list = elements.Distinct(new IdComparer()).ToList();
         if (req.ByType) return TypesOf(list);
+        if (req.Tab == SourceTab.Panels) return list; // panels, then each panel's circuits in slot order
         return req.SortByType
             ? list.OrderBy(e => e.Category?.Name).ThenBy(e => e.GetTypeId().Id()).ThenBy(e => e.Id.Id()).ToList()
             : list.OrderBy(e => e.Category?.Name).ThenBy(e => FamilyName(e)).ThenBy(e => e.Id.Id()).ToList();

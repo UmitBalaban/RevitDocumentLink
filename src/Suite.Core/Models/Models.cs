@@ -6,7 +6,7 @@ public enum ParamOrigin { BuiltIn, Shared, ProjectOrFamily, Pseudo }
 
 public enum CellKind { Editable, Type, ReadOnly, Missing, Linked }
 
-public enum SourceTab { Model, Annotation, Elements, Schedules, Spatial }
+public enum SourceTab { Model, Annotation, Elements, Schedules, Spatial, Panels }
 
 public enum ElementScope { WholeModel, ActiveView, Selection }
 

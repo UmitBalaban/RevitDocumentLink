@@ -407,8 +407,8 @@ public partial class MainWindow : Window
         menu.Items.Add(MenuItem("Show elements", () => _ = _vm.ViewToolAsync("Show", rows)));
         menu.Items.Add(MenuItem("Isolate in active view", () => _ = _vm.ViewToolAsync("Isolate", rows)));
         menu.Items.Add(MenuItem("Section box (3D view)", () => _ = _vm.ViewToolAsync("Section box", rows)));
-        if (_vm.Tab == SourceTab.Schedules)
-            menu.Items.Add(MenuItem("Open schedule", () => _ = _vm.OpenScheduleAsync(row), enabled: rows.Count == 1));
+        if (_vm.Tab is SourceTab.Schedules or SourceTab.Panels)
+            menu.Items.Add(MenuItem(_vm.Tab == SourceTab.Panels ? "Open panel schedule" : "Open schedule", () => _ = _vm.OpenScheduleAsync(row), enabled: rows.Count == 1));
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuItem("Check all shown", () => _vm.AllCategoriesChecked = true));
         menu.Items.Add(MenuItem("Uncheck all shown", () => _vm.AllCategoriesChecked = false));
@@ -448,8 +448,8 @@ public partial class MainWindow : Window
     private void ProjectStandards_Click(object sender, RoutedEventArgs e)
     {
         var menu = NewMenu();
-        menu.Items.Add(MenuItem("Export Object Styles…", () => _ = _vm.ExportObjectStylesAsync()));
-        menu.Items.Add(MenuItem("Import Object Styles…", () => _ = _vm.ImportObjectStylesAsync()));
+        menu.Items.Add(MenuItem("Export project standards…", () => _ = _vm.ExportObjectStylesAsync(), tooltip: "Object Styles, Line Styles and Families in one workbook"));
+        menu.Items.Add(MenuItem("Import project standards…", () => _ = _vm.ImportObjectStylesAsync(), tooltip: "Writes changed Object Styles and Line Styles; new Line Styles rows are created"));
         OpenBelow(menu, (UIElement)sender);
     }
 

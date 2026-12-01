@@ -216,11 +216,11 @@
                                 <ComboBoxItem Content="Single sheet (all categories)"/>
                             </ComboBox>
                         </DockPanel>
-                        <CheckBox IsEnabled="{Binding IsSchedulesTab}" IsChecked="{Binding KeepScheduleFormatting}" Margin="0,6,0,3" ToolTipService.ShowOnDisabled="True"
-                                  ToolTip="Texts, merged cells, fonts and colours as in Revit; one protected sheet per schedule">
+                        <CheckBox IsEnabled="{Binding CanKeepFormatting}" IsChecked="{Binding KeepScheduleFormatting}" Margin="0,6,0,3" ToolTipService.ShowOnDisabled="True"
+                                  ToolTip="Texts, merged cells, fonts and colours as in Revit; one protected sheet per schedule or panel">
                             <StackPanel>
                                 <TextBlock Text="Keep schedule formatting"/>
-                                <TextBlock Text="Schedules tab only · file cannot be imported back" Style="{StaticResource Muted}" FontSize="11"/>
+                                <TextBlock Text="Schedules and Panels tabs · file cannot be imported back" Style="{StaticResource Muted}" FontSize="11"/>
                             </StackPanel>
                         </CheckBox>
                         <CheckBox Content="Remove unit symbols (numbers as numbers)" IsChecked="{Binding RemoveUnitSymbols}" Margin="22,2,0,3"

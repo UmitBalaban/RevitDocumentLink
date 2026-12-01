@@ -56,4 +56,42 @@ public class ObjectStyleTests
         }
         finally { doc.Close(false); try { File.Delete(path); } catch (IOException) { } }
     }
+
+    [Test]
+    public void ProjectStandards_LineStylesCreateAndEdit_FamiliesSheet()
+    {
+        var doc = _app.OpenDocumentFile(Fixtures.BasicArch(_app));
+        var path = Path.Combine(Path.GetTempPath(), "DocumentLinkTests", $"ps_{Guid.NewGuid():N}.xlsx");
+        try
+        {
+            var rows = ObjectStyleService.Read(doc);
+            var patterns = ObjectStyleService.Patterns(doc);
+            var (lc, ld) = LineStyleTable.ToGrid(rows, patterns);
+            Assert.That(ld, Is.Not.Empty, "the empty project has line styles");
+            var (fc, fd) = FamilyListTable.ToGrid(HealthService.ListTypes(doc).Select(t => (t.Category, t.FamilyName, t.TypeName, t.Instances, t.IsInPlace)));
+            var (oc, od) = ObjectStyleTable.ToGrid(rows, patterns, ObjectStyleService.Materials(doc));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            GridExcel.Write(path, new[] { new GridSheet(ObjectStyleTable.Sheet, oc, od), new GridSheet(LineStyleTable.Sheet, lc, ld), new GridSheet(FamilyListTable.Sheet, fc, fd) });
+            Assert.That(GridExcel.HasSheet(path, FamilyListTable.Sheet));
+
+            var grid = GridExcel.Read(path, LineStyleTable.Sheet);
+            var first = grid[0];
+            var firstName = first[LineStyleTable.HName];
+            first[LineStyleTable.HWeight] = "9";
+            grid.Add(new Dictionary<string, string> { [LineStyleTable.HName] = "DL New Line", [LineStyleTable.HWeight] = "4", [LineStyleTable.HColor] = "0,0,255" });
+            var (lines, problems) = LineStyleTable.FromGrid(grid);
+            Assert.That(problems, Is.Empty);
+            var (objects, _) = ObjectStyleTable.FromGrid(GridExcel.Read(path, ObjectStyleTable.Sheet)); // unchanged sheet: must not undo the line edit
+
+            var report = ObjectStyleService.Apply(doc, objects, lines);
+            var lineCat = Category.GetCategory(doc, BuiltInCategory.OST_Lines);
+            var made = lineCat.SubCategories.Cast<Category>().Single(c => c.Name == "DL New Line");
+            Assert.That(made.GetLineWeight(GraphicsStyleType.Projection), Is.EqualTo(4));
+            Assert.That(made.LineColor.Blue, Is.EqualTo(255));
+            Assert.That(lineCat.SubCategories.Cast<Category>().Single(c => c.Name == firstName).GetLineWeight(GraphicsStyleType.Projection), Is.EqualTo(9));
+            Assert.That(report.Count(r => r.Action == "line style created"), Is.EqualTo(1), string.Join("\n", report.Select(r => $"{r.Item} {r.Action} {r.Message}")));
+            Assert.That(report.Where(r => r.Result == ReportResult.Error), Is.Empty, string.Join("\n", report.Select(r => $"{r.Item} {r.Action} {r.Message}")));
+        }
+        finally { doc.Close(false); try { File.Delete(path); } catch (IOException) { } }
+    }
 }

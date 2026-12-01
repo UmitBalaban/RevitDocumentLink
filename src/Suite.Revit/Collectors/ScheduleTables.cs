@@ -11,10 +11,23 @@ public static class ScheduleTables
     {
         var view = doc.GetElement(scheduleId.ToElementId()) as ViewSchedule ?? throw new InvalidOperationException($"schedule {scheduleId} not found");
         var data = view.GetTableData();
-        var header = data.GetSectionData(SectionType.Header);
-        var body = data.GetSectionData(SectionType.Body);
-        var columns = Math.Max(header?.NumberOfColumns ?? 0, body?.NumberOfColumns ?? 0);
-        var table = new FormattedTable { Name = view.Name, Columns = columns };
+        return Read(view, view.Name, view.GetCellText, data.GetSectionData(SectionType.Header), data.GetSectionData(SectionType.Body), null, null);
+    }
+
+    /// <summary>A panel schedule (header, circuit body, load summary, footer), named after the panel.</summary>
+    public static FormattedTable Read(Autodesk.Revit.DB.Electrical.PanelScheduleView view, string name)
+    {
+        var data = view.GetTableData();
+        return Read(view, name, view.GetCellText, data.GetSectionData(SectionType.Header), data.GetSectionData(SectionType.Body),
+            data.GetSectionData(SectionType.Summary), data.GetSectionData(SectionType.Footer));
+    }
+
+    private static FormattedTable Read(TableView view, string name, Func<SectionType, int, int, string> text,
+        TableSectionData? header, TableSectionData? body, TableSectionData? summary, TableSectionData? footer)
+    {
+        // Panel schedules number rows / columns from 1, schedules from 0: count the used range, not NumberOfColumns.
+        var columns = new[] { header, body, summary, footer }.Max(s => s is null ? 0 : s.LastColumnNumber - s.FirstColumnNumber + 1);
+        var table = new FormattedTable { Name = name, Columns = columns };
 
         void AddSection(TableSectionData? s, SectionType type)
         {
@@ -27,7 +40,7 @@ public static class ScheduleTables
                 {
                     if (c + s.FirstColumnNumber > s.LastColumnNumber) { row[c] = new FormattedCell(""); continue; }
                     var col = c + s.FirstColumnNumber;
-                    row[c] = Cell(view, s, type, r, col);
+                    row[c] = Cell(text, s, type, r, col);
                     var m = s.GetMergedCell(r, col);
                     if (m.Top == r && m.Left == col && (m.Bottom > m.Top || m.Right > m.Left))
                         table.Merges.Add((offset + r - s.FirstRowNumber, c, offset + m.Bottom - s.FirstRowNumber, m.Right - s.FirstColumnNumber));
@@ -44,7 +57,9 @@ public static class ScheduleTables
                 table.Merges.Add((r, 0, r, columns - 1));
         AddSection(body, SectionType.Body);
         // Column headings may sit at the top of the body section; they stay with the header for freezing / printing.
-        if (body is not null && view.Definition.ShowHeaders) table.HeaderRows += HeadingRowsInBody(view, body, table.Rows.Skip(table.HeaderRows).ToList());
+        if (body is not null && view is ViewSchedule vs && vs.Definition.ShowHeaders) table.HeaderRows += HeadingRowsInBody(vs, body, table.Rows.Skip(table.HeaderRows).ToList());
+        AddSection(summary, SectionType.Summary);
+        AddSection(footer, SectionType.Footer);
 
         var widthSource = body ?? header;
         if (widthSource is not null)
@@ -84,9 +99,9 @@ public static class ScheduleTables
         return groups;
     }
 
-    private static FormattedCell Cell(ViewSchedule view, TableSectionData s, SectionType type, int r, int c)
+    private static FormattedCell Cell(Func<SectionType, int, int, string> read, TableSectionData s, SectionType type, int r, int c)
     {
-        var text = view.GetCellText(type, r, c) ?? "";
+        var text = read(type, r, c) ?? "";
         try
         {
             var st = s.GetTableCellStyle(r, c);

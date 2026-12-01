@@ -103,3 +103,62 @@ public static class ObjectStyleTable
         return (rows, problems);
     }
 }
+
+/// <summary>
+/// Line Styles (subcategories of Lines) ⇄ workbook. A row without Id is a new line style: import creates it.
+/// </summary>
+public static class LineStyleTable
+{
+    public const string Sheet = "Line Styles";
+    public const string Lines = "Lines";
+    public const string HId = "Id", HName = "Line Style", HWeight = "Line Weight", HColor = "Line Color", HPattern = "Line Pattern";
+
+    /// <summary>Line styles are the Lines subcategories of the Object Styles rows.</summary>
+    public static IEnumerable<ObjectStyleRow> Of(IEnumerable<ObjectStyleRow> objectStyles) =>
+        objectStyles.Where(r => r.Category == Lines && r.Subcategory.Length > 0);
+
+    public static (List<Excel.GridColumn> Columns, List<string[]> Rows) ToGrid(IEnumerable<ObjectStyleRow> objectStyles, IReadOnlyList<string> patterns)
+    {
+        var cols = new List<Excel.GridColumn>
+        {
+            new(HId, ReadOnly: true, Width: 11), new(HName, Width: 34),
+            new(HWeight, Enumerable.Range(1, 16).Select(i => i.ToString()).ToList(), Width: 12),
+            new(HColor, Width: 17), new(HPattern, patterns.ToList(), Width: 22),
+        };
+        var data = Of(objectStyles).Select(r => new[] { r.Id.ToString(), r.Subcategory, r.Projection?.ToString() ?? "", r.Color, r.Pattern }).ToList();
+        return (cols, data);
+    }
+
+    /// <summary>Rows read back; Id 0 = new line style. Bad weights are reported and left as they are.</summary>
+    public static (List<ObjectStyleRow> Rows, List<string> Problems) FromGrid(IEnumerable<Dictionary<string, string>> grid)
+    {
+        var rows = new List<ObjectStyleRow>();
+        var problems = new List<string>();
+        foreach (var x in grid)
+        {
+            string Get(string h) => x.TryGetValue(h, out var v) ? v.Trim() : "";
+            var name = Get(HName);
+            if (name.Length == 0) continue;
+            long.TryParse(Get(HId), out var id);
+            if (!ObjectStyleText.TryWeight(Get(HWeight), out var w)) problems.Add($"{Lines} / {name}: {HWeight} '{Get(HWeight)}' is not a line weight 1-16 – skipped");
+            rows.Add(new ObjectStyleRow { Id = id, Kind = "Model", Category = Lines, Subcategory = name, Projection = w, Color = Get(HColor), Pattern = Get(HPattern) });
+        }
+        return (rows, problems);
+    }
+}
+
+/// <summary>Families sheet of the Project Standards workbook: every loaded family type, read-only.</summary>
+public static class FamilyListTable
+{
+    public const string Sheet = "Families";
+
+    public static (List<Excel.GridColumn> Columns, List<string[]> Rows) ToGrid(IEnumerable<(string Category, string Family, string Type, int Instances, bool InPlace)> types)
+    {
+        var cols = new[] { ("Category", 26.0), ("Family", 40.0), ("Type", 34.0), ("Instances", 11.0), ("In-place", 10.0) }
+            .Select(c => new Excel.GridColumn(c.Item1, ReadOnly: true, Width: c.Item2)).ToList();
+        var data = types.OrderBy(t => t.Category, StringComparer.CurrentCultureIgnoreCase).ThenBy(t => t.Family, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(t => t.Type, StringComparer.CurrentCultureIgnoreCase)
+            .Select(t => new[] { t.Category, t.Family, t.Type, t.Instances.ToString(), t.InPlace ? "yes" : "" }).ToList();
+        return (cols, data);
+    }
+}

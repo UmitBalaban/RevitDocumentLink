@@ -22,5 +22,7 @@
     "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/export21again":  37000,
     "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/load3":  3000,
     "Health_21Families_SeededBrokenFamilyReported/read21":  15000,
-    "ObjectStyles_WorkbookRoundTrip_WallsChanged/apply":  5000
+    "ObjectStyles_WorkbookRoundTrip_WallsChanged/apply":  5000,
+    "Panels_ListCollectEditLoadName_AndFormattedSchedule/list":  1000,
+    "Panels_ListCollectEditLoadName_AndFormattedSchedule/formatted":  3000
 }
