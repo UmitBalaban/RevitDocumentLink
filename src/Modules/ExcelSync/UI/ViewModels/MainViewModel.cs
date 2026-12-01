@@ -1486,7 +1486,9 @@ public partial class MainViewModel : ObservableObject
         var cats = Categories.Where(c => c.IsChecked).ToList();
         CheckedCategoryCount = cats.Count;
         // Schedules are listed without counts: show the scanned element total instead.
-        CheckedElementCount = Tab == SourceTab.Schedules && Available.Count > 0 ? Available[0].Info.Total : cats.Sum(c => c.Count);
+        CheckedElementCount = Tab == SourceTab.Schedules && Available.Count > 0 ? Available[0].Info.Total
+            : Tab == SourceTab.Panels ? cats.Count + cats.Sum(c => c.Count) // the panels themselves + their circuits
+            : cats.Sum(c => c.Count);
         OnPropertyChanged(nameof(CategoriesHeaderCount));
         if (_categoriesTab == Tab) Tabs[(int)Tab].Badge = cats.Count;
 

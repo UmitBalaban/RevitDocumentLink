@@ -471,7 +471,7 @@
                                     <TextBlock Text="Reset view"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource PbGhost}" Click="ProjectStandards_Click" ToolTip="Object Styles to Excel and back (line weights, colours, patterns, materials)">
+                            <Button Style="{StaticResource PbGhost}" Click="ProjectStandards_Click" ToolTip="Project standards workbook: Object Styles and Line Styles (editable), Families (list)">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE713;" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Project standards"/>

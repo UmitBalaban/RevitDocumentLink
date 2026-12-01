@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tessera User Guide</title>
+<style>
+  :root {
+    --bg: #ffffff; --text: #1d2530; --muted: #5b6573; --line: #dde2e8; --accent: #2f6fde; --soft: #eef3fc;
+    --note: #fff7e0; --note-line: #e6c35c; --code: #f4f6f8;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17191d; --text: #e4e7eb; --muted: #9aa3ae; --line: #2e333a; --accent: #6b9cf0; --soft: #1f2a3d;
+            --note: #2b2615; --note-line: #8a7330; --code: #22262c; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 "Segoe UI", system-ui, sans-serif; }
+  .layout { display: grid; grid-template-columns: 260px minmax(0, 1fr); max-width: 1320px; margin: 0 auto; }
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 28px 20px; border-right: 1px solid var(--line); font-size: 14px; }
+  nav .brand { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+  nav .ver { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  nav a { display: block; color: var(--text); text-decoration: none; padding: 3px 0; }
+  nav a:hover { color: var(--accent); }
+  nav .sub { padding-left: 14px; color: var(--muted); }
+  main { padding: 32px 48px 80px; min-width: 0; }
+  h1 { font-size: 30px; margin: 0 0 6px; }
+  h2 { font-size: 24px; margin: 56px 0 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 32px 0 8px; }
+  h4 { font-size: 15px; margin: 22px 0 6px; }
+  p, li { max-width: 78ch; }
+  .lead { color: var(--muted); font-size: 16px; }
+  figure { margin: 16px 0 24px; }
+  figure img { display: block; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .note { background: var(--note); border-left: 4px solid var(--note-line); padding: 10px 14px; border-radius: 4px; margin: 14px 0; max-width: 78ch; }
+  .tip { background: var(--soft); border-left: 4px solid var(--accent); padding: 10px 14px; border-radius: 4px; margin: 14px 0; max-width: 78ch; }
+  code, kbd { background: var(--code); border-radius: 3px; padding: 1px 5px; font: 13px Consolas, monospace; }
+  table { border-collapse: collapse; margin: 12px 0 20px; font-size: 14px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); }
+  .chip { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; border: 1px solid var(--line); }
+  @media (max-width: 860px) {
+    .layout { display: block; }
+    nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 16px; }
+    main { padding: 20px 16px 60px; }
+  }
+  @media print {
+    nav { display: none; }
+    .layout { display: block; }
+    main { padding: 0; }
+    h2 { page-break-before: always; border-top: 0; }
+    figure { page-break-inside: avoid; }
+    body { font-size: 11pt; }
+  }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">Tessera</div>
+  <div class="ver">User guide · version 1.0 · Revit 2023–2026</div>
+  <a href="#start">Getting started</a>
+  <a class="sub" href="#install">Installation</a>
+  <a class="sub" href="#basics">Working with Tessera</a>
+  <a href="#excel-sync">Excel Sync</a>
+  <a class="sub" href="#excel-export">Export</a>
+  <a class="sub" href="#excel-import">Import and update</a>
+  <a class="sub" href="#excel-preview">Preview / Edit</a>
+  <a class="sub" href="#panels">Panels</a>
+  <a class="sub" href="#standards">Project standards</a>
+  <a href="#sheets">Sheets</a>
+  <a href="#views">Views</a>
+  <a class="sub" href="#align">Align Views</a>
+  <a href="#parameters">Parameters</a>
+  <a href="#families">Families</a>
+  <a href="#troubleshooting">Troubleshooting</a>
+</nav>
+<main>
+
+<h1>Tessera User Guide</h1>
+<p class="lead">Tessera is a Revit add-in that moves model data between Revit and Excel and manages sheets, views,
+parameters and families in bulk. It has five modules on its own <b>Tessera</b> ribbon tab.</p>
+
+<table>
+  <tr><th>Module</th><th>What it does</th></tr>
+  <tr><td><a href="#excel-sync">Excel Sync</a></td><td>Export element, schedule, room and panel data to Excel, edit it there, and update the model from the workbook.</td></tr>
+  <tr><td><a href="#sheets">Sheets</a></td><td>Create, number, rename and fill sheets, place views on them and assign revisions.</td></tr>
+  <tr><td><a href="#views">Views</a> / <a href="#align">Align Views</a></td><td>Rename and edit views, manage and transfer view templates, view ranges, and align viewports across sheets.</td></tr>
+  <tr><td><a href="#parameters">Parameters</a></td><td>Create and bind shared parameters, edit family parameters, associate nested parameters, edit the shared parameter file and transfer parameters between families.</td></tr>
+  <tr><td><a href="#families">Families</a></td><td>Rename families and types, assign worksets by rules, export and load a family library, and check family health.</td></tr>
+</table>
+
+<!-- ===================================================================== -->
+<h2 id="start">Getting started</h2>
+
+<h3 id="install">Installation</h3>
+<p>The release folder contains one sub-folder per Revit version (<code>2023</code>, <code>2024</code>, <code>2025</code>, <code>2026</code>).
+Each holds <code>Tessera.addin</code> and a <code>Tessera</code> folder with the program files.</p>
+<ol>
+  <li>Close Revit.</li>
+  <li>Copy the contents of the folder for your Revit version to
+      <code>%AppData%\Autodesk\Revit\Addins\&lt;version&gt;\</code>, so that <code>Tessera.addin</code> sits directly in that folder.</li>
+  <li>Start Revit. If Revit asks about an unsigned add-in, choose <b>Always Load</b>.</li>
+  <li>The <b>Tessera</b> tab appears in the ribbon.</li>
+</ol>
+<div class="note"><b>Upgrading from DocumentLink.</b> Tessera is the new name of DocumentLink. Remove
+<code>DocumentLink.addin</code> and the <code>DocumentLink</code> folder from the Addins folder, so Revit does not load both.
+Your settings, profiles and logs are copied from <code>%AppData%\DocumentLink</code> to <code>%AppData%\Tessera</code> on the first start.
+Workbooks exported by DocumentLink can still be imported.</div>
+
+<h3 id="basics">Working with Tessera</h3>
+<h4>Nothing changes until you apply</h4>
+<p>Edits in Tessera's windows are <b>staged</b> first: changed cells are highlighted and nothing is written to the model.
+<b>Apply</b> (or <b>Update Model</b> in Excel Sync) writes all staged changes in <b>one Revit Undo step</b>, so a single
+<kbd>Ctrl+Z</kbd> in Revit takes everything back. <b>Revert edits</b> undoes the edits of the selected rows (all rows
+when nothing is selected); <b>Discard staging</b> drops everything staged.</p>
+<p>After an apply or an import, a report window lists every change with its result (✓ done, ⚠ warning, ✗ not done and why).
+The report can be saved to Excel.</p>
+
+<h4>Colours</h4>
+<table>
+  <tr><th>Colour</th><th>Meaning</th></tr>
+  <tr><td><span class="chip" style="background:#ffffff"></span>White</td><td>Instance value – editable per element.</td></tr>
+  <tr><td><span class="chip" style="background:#fff3c4"></span>Yellow</td><td>Type value – one value for every element of the type; changing it changes them all.</td></tr>
+  <tr><td><span class="chip" style="background:#f8d4d4"></span>Red</td><td>Read-only – exported for information, never imported.</td></tr>
+  <tr><td><span class="chip" style="background:#e4e4e4"></span>Grey</td><td>The element has no such parameter.</td></tr>
+</table>
+
+<h4>Scope</h4>
+<p>Most windows work on the <b>whole model</b>, the <b>active view</b> or the <b>current selection</b>. Change the selection in Revit,
+then press ↻ to read it again.</p>
+
+<h4>Profiles</h4>
+<p>Each window can save its setup (chosen categories, parameters, columns, rules, library folders …) as a <b>profile</b>.
+Use the profile box in the title bar: pick a profile to load it, <b>Save</b>, <b>Save as</b>, <b>Import</b> / <b>Export</b>
+(.json – put it on a team share so colleagues use the same setup) and <b>Delete</b>. The last profile is loaded again when the window opens.</p>
+
+<h4>Excel workbooks</h4>
+<ul>
+  <li>Edit values in the white and yellow cells. Do not change the hidden <b>Element Id / UniqueId</b> columns or the hidden sheets –
+      Tessera uses them to find the elements again.</li>
+  <li>You may reorder columns, sort and filter rows, and add your own columns; Tessera reads columns by their header.</li>
+  <li>Close the workbook in Excel before Tessera writes to it.</li>
+  <li>In tables that create new items (sheets, placeholders, rooms, spaces, views), a row without Element Id becomes a new item on import.</li>
+</ul>
+
+<h4>Help</h4>
+<p>The <b>?</b> button in each window's title bar opens this guide at the window's section.</p>
+
+<!-- ===================================================================== -->
+<h2 id="excel-sync">Excel Sync</h2>
+<p>Ribbon: <b>Tessera › Excel Sync</b>. Choose what to export on the source tabs, pick the parameters, export to Excel,
+edit, and import the workbook back.</p>
+
+<figure><img src="images/excel-sync-model.png" alt="Excel Sync, Model tab">
+<figcaption>Model tab: categories on the left, available parameters in the middle, selected parameters (Excel column order) on the right.</figcaption></figure>
+
+<h3>Source tabs</h3>
+<table>
+  <tr><th>Tab</th><th>Rows of the left list</th></tr>
+  <tr><td>Model</td><td>Model categories with elements in scope (also Project Information and groups).</td></tr>
+  <tr><td>Annotation</td><td>Annotation categories (tags, text, dimensions …).</td></tr>
+  <tr><td>Elements</td><td>Element types, grouped by category – export only the instances of the ticked types.</td></tr>
+  <tr><td>Schedules</td><td>Schedules; the schedule's fields are pre-selected in their order.</td></tr>
+  <tr><td>Spatial</td><td>Rooms, spaces and areas; new rows in Excel create unplaced rooms / spaces.</td></tr>
+  <tr><td><a href="#panels">Panels</a></td><td>Electrical panels with their circuits.</td></tr>
+</table>
+<p>Right-click a tab to open it when the window starts. The left list has a discipline filter, a search box and
+<b>Hide unchecked</b>. Right-click rows for <b>Check only this</b>, <b>Select elements in model</b>, <b>Show elements</b>,
+<b>Isolate in active view</b>, <b>Section box (3D view)</b> and the row order of the export (by instance or by type).</p>
+
+<h4>Options under the category list</h4>
+<ul>
+  <li><b>Whole model / Active view / Current selection</b> – the scope.</li>
+  <li><b>Include linked files</b> – also list and export elements of loaded links (Model, Annotation, Spatial). Their rows are red and
+      read-only; import skips them and the sheet has a <b>Source</b> column with the link name.</li>
+  <li><b>Inside section box</b> – Model and Elements tabs: only elements that meet the section box of the active 3D view, grown by the offset in mm (may be negative).</li>
+  <li><b>Export by type</b> – one row per type with type parameters only; edits go to the types.</li>
+</ul>
+
+<h3>Choosing parameters</h3>
+<p>The middle list shows every parameter found on the chosen elements with its kind (instance / type / read-only), data type and
+<b>coverage</b> (share of the elements that have it). Add parameters with <kbd>Enter</kbd>, a double-click or drag and drop; remove
+them with <kbd>Del</kbd>. The right list is the column order of the workbook – move rows with <kbd>Ctrl+↑</kbd> / <kbd>Ctrl+↓</kbd>.
+Click the Instance / Type / Read-only chips to show or hide those parameters (<kbd>Ctrl</kbd>+click: only these; double-click: add all shown).
+<kbd>Ctrl+F</kbd> searches by name, group, GUID or built-in name.</p>
+
+<h3 id="excel-export">Export</h3>
+<p><b>Export</b> (<kbd>Ctrl+E</kbd>) writes the workbook to the default destination. The ▾ next to it opens the export options:</p>
+<ul>
+  <li><b>Open file after export</b>, <b>Include Instructions sheet</b>, <b>Protect read-only cells</b> (locks red and grey cells, no password).</li>
+  <li><b>Layout</b> – one sheet per category, or a single sheet for all categories.</li>
+  <li><b>Keep schedule formatting</b> (Schedules and Panels tabs) – texts, merged cells, fonts and colours as Revit draws them, one protected sheet per schedule or panel.
+      Such a file is for reading and printing; it cannot be imported back. <b>Remove unit symbols</b> turns "3000 mm" into the number 3000.</li>
+  <li>If the workbook already has sheets with the same names, Tessera asks whether to replace them or keep both.</li>
+</ul>
+<figure><img src="images/excel-sync-schedules.png" alt="Excel Sync, Schedules tab">
+<figcaption>Schedules tab: the schedule's fields are selected in their order.</figcaption></figure>
+
+<h3 id="excel-import">Import and update</h3>
+<p><b>Import</b> (<kbd>Ctrl+I</kbd>) reads an edited workbook, compares it with the model and shows the changes before anything is written:
+each change with old and new value, and the rows that will be skipped and why (read-only, linked, unknown element, wrong value).
+Confirm to write all changes in one Undo step. The ▾ next to Import lists recent files.</p>
+
+<h3 id="excel-preview">Preview / Edit</h3>
+<p>The <b>Preview / Edit</b> tab shows the data as a table inside Revit. <b>Refresh from model</b> builds it from the ticked categories and selected
+parameters of the last source tab; <b>Open workbook…</b> loads an Excel file to check and correct it before updating the model.
+Edit cells directly (bold = edited), then <b>Update Model</b>.</p>
+<figure><img src="images/excel-sync-preview.png" alt="Excel Sync, Preview / Edit tab">
+<figcaption>Preview / Edit: white = instance, yellow = type, red = read-only, grey = no such parameter.</figcaption></figure>
+
+<h3>View tools</h3>
+<p><b>Isolate</b> temporarily isolates the elements of the checked categories in the active view; <b>Section box</b> puts the active 3D view's
+section box around them; <b>Reset view</b> ends the isolation and restores the section box Tessera changed.</p>
+
+<h3 id="panels">Panels</h3>
+<p>The <b>Panels</b> tab lists the electrical equipment of the model (panels, switchboards …), grouped by distribution system, with the number of circuits
+each one feeds. Tick panels to export:</p>
+<ul>
+  <li><b>Data export</b> – the panels (Electrical Equipment sheet) and their circuits in slot order (Electrical Circuits sheet). Edit values such as
+      Load Name or Rating and import the workbook like any other. When nothing is selected yet, Panel Name, Circuit Number, Load Name, Rating, Number of Poles and Apparent Load are pre-selected.</li>
+  <li><b>Keep schedule formatting</b> – each panel schedule as Revit draws it, one sheet per panel (read-only file). A panel without a panel schedule
+      is read from a temporary one; nothing is added to the model.</li>
+  <li>Right-click a panel › <b>Open panel schedule</b>. A panel without a schedule gets one (one Undo step).</li>
+</ul>
+<figure><img src="images/excel-sync-panels.png" alt="Excel Sync, Panels tab">
+<figcaption>Panels tab.</figcaption></figure>
+
+<h3 id="standards">Project standards</h3>
+<p><b>Project standards ▾ › Export project standards…</b> writes one workbook with three sheets:</p>
+<ul>
+  <li><b>Object Styles</b> – every category and subcategory with projection and cut line weight, line colour (<code>RGB 255-000-000</code>, also
+      <code>255,0,0</code> or <code>#FF0000</code>), line pattern and material (dropdowns).</li>
+  <li><b>Line Styles</b> – weight, colour and pattern per line style. A row without Id creates that line style on import.</li>
+  <li><b>Families</b> – every family type with category and instance count (for information).</li>
+</ul>
+<p><b>Import project standards…</b> writes the changed Object Styles and Line Styles in one Undo step and reports values it could not use.
+Project Information is exported on the Model tab.</p>
+
+<!-- ===================================================================== -->
+<h2 id="sheets">Sheets</h2>
+<p>Ribbon: <b>Tessera › Sheets</b>. All changes are staged and written with <b>Apply</b> in one Undo step.</p>
+
+<h3>Sheets tab</h3>
+<figure><img src="images/sheets-sheets.png" alt="Sheets tab"><figcaption>Sheets: number, name, title block, views, revisions and parameter columns.</figcaption></figure>
+<ul>
+  <li><b>New from template…</b> – copies of a template sheet: its views (duplicated), legends, schedules and title block.
+      <b>New empty…</b>, <b>Duplicate…</b>, <b>Delete</b> (marks sheets; click again to unmark).</li>
+  <li><b>Renumber…</b> (prefix, suffix, find and replace), <b>Rename…</b>, <b>Build numbers…</b> / <b>Build names…</b> (fields + text + counter, in table order), <b>Set title block</b>.</li>
+  <li><b>Columns…</b> adds sheet parameters as columns; <b>Columns from schedule</b> takes the fields of a sheet list schedule.</li>
+  <li><b>Set</b> filters by Tessera sheet sets (stored in the model) or Revit print sets; <b>Add to set…</b>, <b>Remove</b>, <b>Delete set</b>,
+      <b>Save as print set…</b> creates or updates a Revit View/Sheet Set.</li>
+  <li><b>Export Excel…</b> / <b>Import Excel…</b> – rows without Element Id become new sheets on import.</li>
+</ul>
+
+<h3>Views on Sheets</h3>
+<figure><img src="images/sheets-views-on-sheets.png" alt="Views on Sheets tab"><figcaption>Views on Sheets: sheets with their views; + staged to add, − staged to remove.</figcaption></figure>
+<p><b>Add views…</b> picks views for the selected sheets (legends and schedules may go on many sheets). <b>Layout from</b> a sheet places new views at the
+position of the same view type on that sheet. <b>Duplicate views already on a sheet</b> places a copy with detailing instead of reporting a conflict.
+Excel export lists each sheet's views (separated by <code>;</code>) and a second sheet with every view name to copy from.</p>
+
+<h3>Revisions</h3>
+<figure><img src="images/sheets-revisions.png" alt="Revisions tab"><figcaption>Revisions: one column per revision (x = on the sheet, cloud = from a revision cloud).</figcaption></figure>
+<p><b>Manage revisions…</b> adds, edits, issues, reorders and deletes the project's revisions. <b>Add to sheets</b> / <b>Remove from sheets</b> work on the selected
+sheets, or all shown sheets.</p>
+
+<h3>Placeholders</h3>
+<figure><img src="images/sheets-placeholders.png" alt="Placeholders tab"><figcaption>Placeholders: the same table for placeholder sheets.</figcaption></figure>
+<p><b>Convert to sheets…</b> turns the selected placeholders into real sheets with the same number, name and values – from a template sheet or empty.</p>
+
+<!-- ===================================================================== -->
+<h2 id="views">Views</h2>
+<p>Ribbon: <b>Tessera › Views</b>.</p>
+
+<h3>Views tab</h3>
+<figure><img src="images/views-views.png" alt="Views tab"><figcaption>Views: name, type, level, sheet, template, scope box, detail level, scale, phase …</figcaption></figure>
+<ul>
+  <li>Filter by <b>View types</b>, <b>Placed on a sheet</b> and <b>Set</b>; edit cells directly (dropdowns for template, scope box, detail level, phase …).</li>
+  <li><b>Duplicate</b>, <b>Delete</b>, <b>Rename…</b>, <b>Build names…</b>, <b>Set template</b>, <b>Open</b>.</li>
+  <li><b>Columns…</b> shows any view parameter as a column (also: right-click a column header).</li>
+  <li><b>Export Excel…</b> / <b>Import Excel…</b> – import stages the changes; nothing changes until Apply.</li>
+</ul>
+
+<h3>View Templates</h3>
+<figure><img src="images/views-view-templates.png" alt="View Templates tab"><figcaption>View Templates with the number of views that use each one.</figcaption></figure>
+<p><b>Edit in Revit…</b> opens Revit's View Templates dialog and copies the template name so you can find it there.</p>
+
+<h3>Template Transfer</h3>
+<figure><img src="images/views-template-transfer.png" alt="Template Transfer tab"><figcaption>Template Transfer: source, settings to copy, destination templates.</figcaption></figure>
+<ol>
+  <li>Pick the <b>source template</b>.</li>
+  <li>Tick the <b>settings to copy</b> (V/G categories, filters, detail level, Revit links …). <b>Choose…</b> limits V/G to some categories and filters to some filters.
+      Filter modes: <b>Add + overwrite</b>, <b>Add new only</b>, <b>Replace all</b>.</li>
+  <li>Tick the <b>destination templates</b> (optionally <b>Same view type only</b>) and press <b>Copy settings</b> – one Undo step.</li>
+</ol>
+
+<h3>View Range</h3>
+<figure><img src="images/views-view-range.png" alt="View Range tab"><figcaption>View Range: top, cut plane, bottom and view depth with their offsets.</figcaption></figure>
+<p>Change an offset for the selected views and <b>Stage</b> it. Views whose view range is controlled by a template are marked; tick
+<b>Change templates instead</b> to change the template (affects all its views).</p>
+
+<h3 id="align">Align Views</h3>
+<p>Ribbon: <b>Tessera › Align Views</b>. Pick a reference viewport and the viewports to align:</p>
+<ul>
+  <li><b>By model coordinates (plans)</b> – the same model point lands on the same sheet point.</li>
+  <li><b>By viewport position</b> – the same viewport centre on every sheet; works for every view type.</li>
+  <li>Options: apply the reference's scope box to the targets; <b>Similar views only</b> (same view family and scale).</li>
+</ul>
+
+<!-- ===================================================================== -->
+<h2 id="parameters">Parameters</h2>
+<p>Ribbon: <b>Tessera › Parameters</b>. The <b>Shared parameter file</b> in the title bar is the file new shared parameters are written to (a backup is made first).
+The tabs depend on the active document: in a project <b>Parameters</b>, <b>Shared File</b> and <b>Transfer</b>; in a family document
+<b>Family Parameters</b>, <b>Nested</b> and <b>Shared File</b>.</p>
+
+<h3>Parameters tab</h3>
+<figure><img src="images/parameters-parameters.png" alt="Parameters tab"><figcaption>Parameters: name, data type, group, instance / type, categories, shared group, GUID.</figcaption></figure>
+<ul>
+  <li><b>Add</b> (<kbd>Ctrl+N</kbd>), <b>Duplicate</b>, <b>Delete</b> (existing parameters are deleted with their values on Apply), <b>Rename…</b>.</li>
+  <li><b>Show existing</b> also lists the project parameters already in the model, to re-bind them.</li>
+  <li>Categories: drag a row's categories onto other rows (hold <kbd>Ctrl</kbd> to replace instead of add), or right-click › <b>Copy categories</b> /
+      <b>Paste categories (add / replace)</b>.</li>
+  <li><b>Export Excel…</b> / <b>Import Excel…</b> – plan dozens of parameters in Excel and create them in one go.</li>
+</ul>
+
+<h3>Family Parameters</h3>
+<figure><img src="images/parameters-family-parameters.png" alt="Family Parameters tab"><figcaption>Family Parameters of the open family document.</figcaption></figure>
+<p>Add, duplicate, delete and rename the parameters of the open family, with formulas and the value of the current type.
+<b>To shared</b> converts family parameters to shared ones (definitions from the shared file in the title bar), <b>To family</b> the other way round.
+<b>Export Excel…</b> / <b>Import Excel…</b> work as on the Parameters tab.</p>
+
+<h3>Nested</h3>
+<figure><img src="images/parameters-nested.png" alt="Nested tab"><figcaption>Nested: associate nested family parameters with host parameters.</figcaption></figure>
+<p>Pick a nested family, type the host parameter for each nested parameter (a new name creates it), or <b>Use same name</b>, then <b>Apply associations</b>.</p>
+
+<h3>Shared File</h3>
+<figure><img src="images/parameters-shared-file.png" alt="Shared File tab"><figcaption>Shared File editor.</figcaption></figure>
+<p><b>Load</b> opens the file chosen in the title bar. Edit it: <b>Add</b>, <b>Duplicate</b>, <b>Delete</b>, <b>Rename…</b>, <b>Move to group…</b>, <b>Rename group…</b>, <b>Copies with a new GUID</b>, <b>New GUID…</b> (breaks the link to existing data –
+read the warning), <b>Stage for binding</b> (sends definitions to the Parameters tab). <b>Save</b> writes a timestamped backup first.</p>
+
+<h3>Transfer</h3>
+<figure><img src="images/parameters-transfer.png" alt="Transfer tab"><figcaption>Transfer: copy parameters from a source family to many families.</figcaption></figure>
+<ol>
+  <li>Pick the source family (or pick an element in the model).</li>
+  <li>Tick the parameters; <b>Rename copies…</b> changes the names in the destination (shared parameters keep their name). <b>Copy formulas</b> when every parameter a formula uses exists in the destination.</li>
+  <li>Tick the destination families and press <b>Transfer</b>. Each family is opened, changed and loaded back; <b>Cancel</b> stops after the current family.</li>
+</ol>
+
+<!-- ===================================================================== -->
+<h2 id="families">Families</h2>
+<p>Ribbon: <b>Tessera › Families</b>. The left panel filters by category, kind (loadable / system / model groups / assemblies) and scope.</p>
+
+<h3>Rename</h3>
+<figure><img src="images/families-rename.png" alt="Rename tab"><figcaption>Rename families and types.</figcaption></figure>
+<p><b>Rename…</b> (find / replace with text or regex, prefix / suffix that is never added twice) and <b>Build names…</b> work on the selected rows or all shown rows.
+Swaps such as A↔B work. <b>Select instances</b>, <b>Element IDs to CSV…</b>, Excel export / import.</p>
+
+<h3>Worksets</h3>
+<figure><img src="images/families-worksets.png" alt="Worksets tab"><figcaption>Worksets: set by hand or by rules.</figcaption></figure>
+<p><b>Set workset</b> on rows directly, or write <b>rules</b> (top-down, first match wins: categories, family / type name or a parameter, condition, value → workset)
+and press <b>Preview</b>. <b>Open rules…</b> / <b>Save rules…</b> share rule sets. Apply moves the elements in one Undo step. Only for workshared models.</p>
+
+<h3>Library Export</h3>
+<figure><img src="images/families-library-export.png" alt="Library Export tab"><figcaption>Library Export: target folder and action per family.</figcaption></figure>
+<ul>
+  <li>Add one or more library folders (saved for you and in profiles, so a team can share them).</li>
+  <li><b>Folder per category</b> and <b>Sub-folders from name parts</b> (e.g. 2: <code>ARC_Door_Single</code> → <code>ARC\Door\</code>).</li>
+  <li><b>When the file exists</b>: <b>Overwrite (backup old file)</b> – the old file moves to <code>_backup\&lt;date time&gt;\</code> and
+      <b>Backups kept per family</b> limits how many stay – or <b>Overwrite</b>, <b>Keep both</b>, <b>Skip</b>.
+      <b>Delete Revit's .0001.rfa files</b> cleans Revit's own backups.</li>
+  <li><b>Include linked models</b> also exports the families of loaded links.</li>
+</ul>
+
+<h3>Library Import</h3>
+<figure><img src="images/families-library-import.png" alt="Library Import tab"><figcaption>Library Import: families by library and folder, with Revit version and "in model".</figcaption></figure>
+<p>Reads all library folders. Each family shows the Revit version it was saved in and whether the model already has it. Choose what happens when a family
+with the same name exists – <b>Keep existing</b>, <b>Overwrite family (keep project values)</b> or <b>Overwrite family and parameter values</b> –
+tick families and <b>Load</b>.</p>
+
+<h3>Health</h3>
+<figure><img src="images/families-health.png" alt="Health tab"><figcaption>Health: rules on the left, results per type.</figcaption></figure>
+<p><b>Run check</b> opens each shown family once (read only) and evaluates the rules: Revit warnings, no own parameters, nested families, file size, imported CAD,
+in-place families, source path, unused types, required shared parameters, naming. Set each rule to Off / Warning / Error; results update at once.
+Rules are saved in profiles. <b>Export to Excel…</b> writes the shown rows.</p>
+
+<!-- ===================================================================== -->
+<h2 id="troubleshooting">Troubleshooting</h2>
+<table>
+  <tr><th>Problem</th><th>What to do</th></tr>
+  <tr><td>"… is open in another program"</td><td>Close the workbook in Excel and try again.</td></tr>
+  <tr><td>"This workbook was not created by Tessera"</td><td>Import only workbooks exported by Tessera (or DocumentLink). Do not delete the hidden sheets.</td></tr>
+  <tr><td>Rows are skipped on import</td><td>The report says why: read-only value, element deleted since export, linked element, or a value Revit does not accept.</td></tr>
+  <tr><td>A window shows nothing</td><td>Check the scope (active view / selection) and press ↻.</td></tr>
+  <tr><td>The Tessera tab is missing</td><td>Check that <code>Tessera.addin</code> is directly in <code>%AppData%\Autodesk\Revit\Addins\&lt;version&gt;\</code> and that you allowed the add-in to load.</td></tr>
+  <tr><td>Something else</td><td>Send the log file <code>%AppData%\Tessera\Logs</code> with a short description.</td></tr>
+</table>
+<p class="lead" style="margin-top:40px">Tessera 1.0 · Revit 2023, 2024, 2025, 2026</p>
+</main>
+</div>
+</body>
+</html>
