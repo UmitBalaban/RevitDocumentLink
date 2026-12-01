@@ -404,7 +404,9 @@ public partial class MainWindow : Window
         menu.Items.Add(MenuItem("Check only this", () => _vm.CheckOnly(row), enabled: rows.Count == 1));
         menu.Items.Add(MenuItem(rows.Count == 1 ? "Select elements in model" : $"Select elements of {rows.Count} categories in model",
             () => _ = _vm.SelectCategoriesInModelAsync(rows)));
-        menu.Items.Add(MenuItem("Isolate", () => { }, enabled: false, tooltip: "Coming in M7"));
+        menu.Items.Add(MenuItem("Show elements", () => _ = _vm.ViewToolAsync("Show", rows)));
+        menu.Items.Add(MenuItem("Isolate in active view", () => _ = _vm.ViewToolAsync("Isolate", rows)));
+        menu.Items.Add(MenuItem("Section box (3D view)", () => _ = _vm.ViewToolAsync("Section box", rows)));
         menu.IsOpen = true;
         e.Handled = true;
     }

@@ -173,6 +173,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _exportOpenFile = SettingsStore.Current.ExportOpenFile;
     [ObservableProperty] private bool _exportInstructions = SettingsStore.Current.ExportInstructions;
     [ObservableProperty] private bool _exportProtect = SettingsStore.Current.ExportProtect;
+    /// <summary>Schedules tab only: export as Revit shows the schedule (read-only file).</summary>
+    [ObservableProperty] private bool _keepScheduleFormatting;
+    public bool IsSchedulesTab => Tab == SourceTab.Schedules;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _emptyText = "";
     [ObservableProperty] private ParamRow? _highlighted;
@@ -272,6 +275,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnTabChanged(SourceTab value)
     {
         OnPropertyChanged(nameof(CanExportByType));
+        OnPropertyChanged(nameof(IsSchedulesTab));
         var state = State(value);
         _selectedSet = new HashSet<ParamRow>(state.Selected);
         Selected.Clear();
@@ -356,7 +360,6 @@ public partial class MainViewModel : ObservableObject
         var keepChecked = State(Tab).Checked;
         var profile = _pendingProfile;
         _pendingProfile = null;
-        if (profile is not null) keepChecked = ProfileCategoryIds(profile);
         _categoriesTab = Tab;
         ApplySourceGrouping();
         await Busy($"Reading {SourceListTitle.ToLowerInvariant()}…", async () =>
@@ -372,6 +375,11 @@ public partial class MainViewModel : ObservableObject
                 _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope),
             });
             if (tab != Tab) return; // the user switched tabs meanwhile; that tab loads its own list
+            if (profile is not null)
+            {
+                var wanted = new HashSet<string>(profile.Sources);
+                keepChecked = items.Where(i => wanted.Contains(SourceKey(tab, i))).Select(i => i.Id).ToHashSet();
+            }
             Categories.Clear();
             foreach (var i in items)
             {
@@ -698,6 +706,44 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    // ---------- View tools (Show / Isolate / Section box / Reset) ----------
+
+    /// <summary>Runs a view tool on the elements of the given categories (or of all checked ones when null).</summary>
+    public async Task ViewToolAsync(string tool, IReadOnlyList<CategoryRow>? rows = null)
+    {
+        var req = rows is null ? BuildRequest() : new ExportRequest { Tab = Tab, Scope = Scope, CategoryIds = rows.Select(r => r.Item.Id).ToList() };
+        if (req.CategoryIds.Count == 0) { Status = "Check at least one category first."; return; }
+        await Busy($"{tool} in Revit…", async () =>
+        {
+            var n = await RevitTask.RunAsync(app =>
+            {
+                var elements = ElementSource.Collect(app, req);
+                return tool switch
+                {
+                    "Isolate" => ViewTools.Isolate(app, elements),
+                    "Section box" => ViewTools.SectionBox(app, elements),
+                    _ => ViewTools.Show(app, elements),
+                };
+            });
+            Status = tool switch
+            {
+                "Isolate" => n == 0 ? "None of these elements is in the active view." : $"{n:N0} elements isolated in the active view (temporary – Reset view ends it).",
+                "Section box" => n == 0 ? "No element with geometry." : $"Section box around {n:N0} elements.",
+                _ => $"{n:N0} elements shown.",
+            };
+        });
+    }
+
+    [RelayCommand]
+    private Task Isolate() => ViewToolAsync("Isolate");
+
+    [RelayCommand]
+    private Task SectionBox() => ViewToolAsync("Section box");
+
+    [RelayCommand]
+    private async Task ResetView() =>
+        await Busy("Resetting the view…", async () => Status = await RevitTask.RunAsync(ViewTools.Reset));
+
     // ---------- Export / import ----------
 
     /// <summary>Export popup "Layout": 0 = one sheet per category, 1 = single sheet.</summary>
@@ -843,6 +889,21 @@ public partial class MainViewModel : ObservableObject
         return sheets;
     }
 
+    /// <summary>Schedules tab: export the schedules as Revit draws them (read-only file, not importable).</summary>
+    private async Task RunFormattedScheduleExportAsync(string path)
+    {
+        var ids = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList();
+        if (ids.Count == 0) { MessageBox.Show("Check at least one schedule.", "DocumentLink"); return; }
+        await Busy("Reading schedules…", async () =>
+        {
+            var tables = await RevitTask.RunAsync(app => ids.Select(id => ScheduleTables.Read(app.ActiveUIDocument.Document, id)).ToList());
+            await Task.Run(() => ScheduleExcel.Write(path, tables));
+            Log.Info($"Formatted schedule export: {tables.Count} schedules, {tables.Sum(t => t.Rows.Count)} rows -> {path}");
+            Status = $"{tables.Count} schedules exported with formatting (read-only, can't be imported back).";
+            if (ExportOpenFile) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+        });
+    }
+
     private async Task RunExportAsync(string path)
     {
         SaveExportOptions();
@@ -851,6 +912,7 @@ public partial class MainViewModel : ObservableObject
             MessageBox.Show($"{Path.GetFileName(path)} is open in another program (Excel?). Close it and export again.", "DocumentLink");
             return;
         }
+        if (Tab == SourceTab.Schedules && KeepScheduleFormatting) { await RunFormattedScheduleExportAsync(path); return; }
 
         var req = BuildRequest();
         var columns = ValueReader.Columns(req, _infoByKey);
@@ -1079,8 +1141,8 @@ public partial class MainViewModel : ObservableObject
     /// <summary>Profile from the current window state. Sources/parameters the model lacks are kept from <paramref name="previous"/>.</summary>
     private Profile Snapshot(string name, Profile? previous)
     {
-        var listed = new HashSet<string>(Categories.Select(c => c.Item.BuiltInName));
-        var sources = Categories.Where(c => c.IsChecked).Select(c => c.Item.BuiltInName).ToList();
+        var listed = new HashSet<string>(Categories.Select(c => SourceKey(Tab, c.Item)));
+        var sources = Categories.Where(c => c.IsChecked).Select(c => SourceKey(Tab, c.Item)).ToList();
         if (previous is not null && previous.Tab == Tab)
             sources.AddRange(previous.Sources.Where(s => !listed.Contains(s) && !sources.Contains(s)));
 
@@ -1212,12 +1274,6 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     private async Task ApplyProfileAsync(Profile p)
     {
-        if (p.Tab is not (SourceTab.Model or SourceTab.Annotation))
-        {
-            MessageBox.Show($"Profile '{p.Name}' is for the {p.Tab} tab, which comes in a later milestone.", "DocumentLink");
-            return;
-        }
-
         _quietProfileChange = true; // tab / scope changes below must not each reload the categories
         try
         {
@@ -1252,14 +1308,20 @@ public partial class MainViewModel : ObservableObject
         await LoadCategoriesAsync();
     }
 
-    /// <summary>Category ids of the profile: built-in category ids equal the BuiltInCategory value in every model.</summary>
-    private static HashSet<long> ProfileCategoryIds(Profile p) =>
-        p.Sources.Select(s => Enum.TryParse<Autodesk.Revit.DB.BuiltInCategory>(s, out var bic) ? (long)bic : 0)
-            .Where(id => id != 0).ToHashSet();
+    /// <summary>
+    /// How a source row is stored in a profile, stable across models: the built-in category name on Model / Annotation / Spatial,
+    /// "category|Family: Type" on Elements, the schedule name on Schedules.
+    /// </summary>
+    public static string SourceKey(SourceTab tab, CategoryItem i) => tab switch
+    {
+        SourceTab.Elements => $"{i.BuiltInName}|{i.Name}",
+        SourceTab.Schedules => i.Name,
+        _ => i.BuiltInName,
+    };
 
     private void ReportProfileGaps(Profile p)
     {
-        var listed = new HashSet<string>(Categories.Select(c => c.Item.BuiltInName));
+        var listed = new HashSet<string>(Categories.Select(c => SourceKey(Tab, c.Item)));
         var missing = p.Sources.Count(s => !listed.Contains(s));
         Status = missing == 0 ? $"Profile '{p.Name}' applied."
             : $"Profile '{p.Name}' applied – {missing} of its categories have no elements in this scope.";

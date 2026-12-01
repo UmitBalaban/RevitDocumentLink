@@ -216,8 +216,8 @@
                                 <ComboBoxItem Content="Single sheet (all categories)"/>
                             </ComboBox>
                         </DockPanel>
-                        <CheckBox IsEnabled="False" Margin="0,6,0,3" ToolTipService.ShowOnDisabled="True"
-                                  ToolTip="Schedules tab – coming in M6">
+                        <CheckBox IsEnabled="{Binding IsSchedulesTab}" IsChecked="{Binding KeepScheduleFormatting}" Margin="0,6,0,3" ToolTipService.ShowOnDisabled="True"
+                                  ToolTip="Texts, merged cells, fonts and colours as in Revit; one protected sheet per schedule">
                             <StackPanel>
                                 <TextBlock Text="Keep schedule formatting"/>
                                 <TextBlock Text="Schedules tab only · file cannot be imported back" Style="{StaticResource Muted}" FontSize="11"/>
@@ -450,19 +450,19 @@
                     <!-- Toolbar -->
                     <DockPanel DockPanel.Dock="Top" Margin="12,8">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Section box around the checked elements – coming in M7">
+                            <Button Style="{StaticResource PbGhost}" Command="{Binding SectionBoxCommand}" ToolTip="Section box of the active 3D view around the elements of the checked categories">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xF158;" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Section box"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Isolate in the active view – coming in M7">
+                            <Button Style="{StaticResource PbGhost}" Command="{Binding IsolateCommand}" ToolTip="Temporary isolate of the elements of the checked categories in the active view">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE7B3;" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Isolate"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Reset isolation / section box – coming in M7">
+                            <Button Style="{StaticResource PbGhost}" Command="{Binding ResetViewCommand}" ToolTip="End the temporary isolate and restore the section box DocumentLink changed">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE777;" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Reset view"/>
