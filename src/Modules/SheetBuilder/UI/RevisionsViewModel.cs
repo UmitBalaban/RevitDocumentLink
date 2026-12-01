@@ -33,7 +33,7 @@ public sealed class SheetRevRow : INotifyPropertyChanged
     public bool IsChanged => Sheet.IsChanged;
     /// <summary>Revision id → the check can be changed (false for revisions that come from clouds).</summary>
     public Dictionary<string, bool> Editable { get; }
-    public string Current => _revision(Sheet.Current)?.Label ?? "";
+    public string Current => _revision(Sheet.Current) is { } r ? (Sheet.CurrentNumber.Length > 0 ? $"{Sheet.CurrentNumber} · {r.Description}" : r.Label) : "";
     public string CurrentDate => _revision(Sheet.Current)?.Date ?? "";
 
     public bool this[string revisionId]

@@ -9,13 +9,20 @@ namespace DocumentLink.Core.Revit;
 /// <summary>Revisions tab (docs/suite/10 cl. 3): project revisions (editor) and revisions on sheets. API context.</summary>
 public static class RevisionService
 {
-    public static List<RevisionInfo> ReadRevisions(Document doc) =>
+    /// <summary>True when the project numbers revisions per sheet: Revit then has no project-wide revision number (reading it throws).</summary>
+    public static bool PerSheet(Document doc) => RevisionSettings.GetRevisionSettings(doc).RevisionNumbering == RevisionNumbering.PerSheet;
+
+    public static List<RevisionInfo> ReadRevisions(Document doc)
+    {
+        var perSheet = PerSheet(doc);
+        return
         Revision.GetAllRevisionIds(doc).Select(id => (Revision)doc.GetElement(id)).Select(r => new RevisionInfo
         {
-            Id = r.Id.Id(), Sequence = r.SequenceNumber, Number = r.RevisionNumber ?? "", Numbering = r.RevisionNumberingSequenceId.Id().ToString(),
+            Id = r.Id.Id(), Sequence = r.SequenceNumber, Number = perSheet ? "per sheet" : r.RevisionNumber ?? "", Numbering = r.RevisionNumberingSequenceId.Id().ToString(),
             Date = r.RevisionDate ?? "", Description = r.Description ?? "", IssuedTo = r.IssuedTo ?? "", IssuedBy = r.IssuedBy ?? "",
             Issued = r.Issued, Visibility = r.Visibility.ToString(),
         }).ToList();
+    }
 
     /// <summary>Revision numbering sequences (Id = element id, Label = name); item 0 = &lt;None&gt;.</summary>
     public static List<LabeledId> Numberings(Document doc)
@@ -36,6 +43,8 @@ public static class RevisionService
                 SheetId = s.Id.Id(), Number = s.SheetNumber, Name = s.Name, Original = additional, Additional = additional.ToList(),
                 Clouded = s.GetAllRevisionIds().Select(i => i.Id()).Where(i => !additional.Contains(i)).ToList(),
                 Current = s.GetCurrentRevision().Id(),
+                // The number as the title block shows it (works for both project-wide and per-sheet numbering).
+                CurrentNumber = s.GetCurrentRevision() is { } cur && cur != ElementId.InvalidElementId ? s.GetRevisionNumberOnSheet(cur) ?? "" : "",
             };
         }).OrderBy(s => s.Number, NaturalComparer.Instance).ToList();
 

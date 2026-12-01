@@ -33,6 +33,8 @@ public sealed class SheetRevisions
     public List<long> Clouded { get; init; } = new();
     /// <summary>Revit's current revision of the sheet (-1 = none).</summary>
     public long Current { get; init; } = -1;
+    /// <summary>Number of the current revision on this sheet (per-sheet or project numbering).</summary>
+    public string CurrentNumber { get; init; } = "";
     public bool IsChanged => !new HashSet<long>(Original).SetEquals(Additional);
 }
 

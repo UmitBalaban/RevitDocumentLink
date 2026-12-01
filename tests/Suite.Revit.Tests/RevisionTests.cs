@@ -63,6 +63,40 @@ public class RevisionTests
         finally { doc.Close(false); }
     }
 
+    /// <summary>Projects numbered per sheet: Revit has no project-wide revision number (reading it throws) – user report 2026-12-01.</summary>
+    [Test]
+    public void Revisions_PerSheetNumbering_ReadsAndAssigns()
+    {
+        var doc = _app.OpenDocumentFile(new ViewTestsFixture(_app).Path);
+        try
+        {
+            long sheetId;
+            using (var t = new Transaction(doc, "per sheet"))
+            {
+                t.Start();
+                var settings = RevisionSettings.GetRevisionSettings(doc);
+                settings.RevisionNumbering = RevisionNumbering.PerSheet;
+                var s = ViewSheet.Create(doc, ElementId.InvalidElementId);
+                s.SheetNumber = "PS-1";
+                sheetId = s.Id.Id();
+                t.Commit();
+            }
+            Assert.That(RevisionService.PerSheet(doc), Is.True);
+            var list = RevisionService.ReadRevisions(doc).ToList();
+            list.Add(new RevisionInfo { Id = -1, Description = "DL per sheet" });
+            Assert.That(Errors(RevisionService.ApplyRevisions(doc, new RevisionEdit { Revisions = list })), Is.Empty);
+            var revs = RevisionService.ReadRevisions(doc);
+            Assert.That(revs.All(r => r.Number == "per sheet"), Is.True);
+            var sheet = RevisionService.ReadSheets(doc).Single(s => s.SheetId == sheetId);
+            sheet.Additional = new List<long> { revs.Single(r => r.Description == "DL per sheet").Id };
+            Assert.That(Errors(RevisionService.ApplySheets(doc, new[] { sheet })), Is.Empty);
+            var after = RevisionService.ReadSheets(doc).Single(s => s.SheetId == sheetId);
+            Assert.That(after.CurrentNumber, Is.Not.Empty, "number on the sheet");
+            Assert.That(SheetService.ReadSheets(doc, Array.Empty<string>()).Single(s => s.Id == sheetId).Revisions, Is.Not.Empty);
+        }
+        finally { doc.Close(false); }
+    }
+
     [Test]
     public void Revisions_Excel_Assign3RevisionsTo60Sheets()
     {
