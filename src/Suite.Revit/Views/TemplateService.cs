@@ -113,9 +113,54 @@ public static class TemplateService
         return null;
     }
 
-    /// <summary>Copies the chosen settings from the source template to each destination template; one Undo.</summary>
-    public static List<ReportRow> Transfer(Document doc, long sourceId, IReadOnlyList<long> destinationIds, IReadOnlyCollection<string> keys)
+    /// <summary>How filters are copied (docs/suite/20 cl. 3).</summary>
+    public static class FilterMode
     {
+        public const string AddNew = "Add new only";
+        public const string AddOverwrite = "Add + overwrite";
+        public const string ReplaceAll = "Replace all";
+        public static readonly string[] All = { AddOverwrite, AddNew, ReplaceAll };
+    }
+
+    /// <summary>Which V/G categories and filters are copied; null = all.</summary>
+    public sealed class TransferOptions
+    {
+        public HashSet<long>? Categories { get; init; }
+        public HashSet<long>? Filters { get; init; }
+        public string FilterMode { get; init; } = TemplateService.FilterMode.AddOverwrite;
+    }
+
+    /// <summary>Top-level categories whose V/G the source template controls, labelled "Model · Walls".</summary>
+    public static List<(long Id, string Label)> VgCategories(Document doc, long templateId)
+    {
+        var src = doc.GetElement(templateId.ToElementId()) as View;
+        if (src is null || !src.AreGraphicsOverridesAllowed()) return new();
+        var list = new List<(long, string)>();
+        foreach (Category c in doc.Settings.Categories)
+        {
+            if (!src.CanCategoryBeHidden(c.Id)) continue;
+            var group = c.CategoryType switch
+            {
+                CategoryType.Model => c.BuiltInCategory == BuiltInCategory.INVALID ? "Imports" : "Model",
+                CategoryType.Annotation => "Annotation",
+                CategoryType.AnalyticalModel => "Analytical",
+                _ => "Other",
+            };
+            list.Add((c.Id.Id(), $"{group} · {c.Name}"));
+        }
+        return list.OrderBy(l => l.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>Filters of the source template in their order.</summary>
+    public static List<(long Id, string Name)> TemplateFilters(Document doc, long templateId) =>
+        doc.GetElement(templateId.ToElementId()) is View src && src.AreGraphicsOverridesAllowed()
+            ? src.GetOrderedFilters().Select(f => (f.Id(), doc.GetElement(f)?.Name ?? f.Id().ToString())).ToList()
+            : new();
+
+    /// <summary>Copies the chosen settings from the source template to each destination template; one Undo.</summary>
+    public static List<ReportRow> Transfer(Document doc, long sourceId, IReadOnlyList<long> destinationIds, IReadOnlyCollection<string> keys, TransferOptions? options = null)
+    {
+        options ??= new TransferOptions();
         var report = new List<ReportRow>();
         var src = doc.GetElement(sourceId.ToElementId()) as View ?? throw new InvalidOperationException("source template not found");
         using var t = new Transaction(doc, "DocumentLink: template transfer");
@@ -131,8 +176,8 @@ public static class TemplateService
                 {
                     if ((key == VgKey || key == FiltersKey) && !dst.AreGraphicsOverridesAllowed())
                         report.Add(new ReportRow(dst.Name, key == VgKey ? "V/G" : "Filters", ReportResult.Warning, "this view type has no Visibility/Graphics"));
-                    else if (key == VgKey) report.Add(CopyCategories(doc, src, dst));
-                    else if (key == FiltersKey) report.Add(CopyFilters(src, dst));
+                    else if (key == VgKey) report.Add(CopyCategories(doc, src, dst, options.Categories));
+                    else if (key == FiltersKey) report.Add(CopyFilters(src, dst, options));
                     else
                     {
                         var id = long.Parse(key).ToElementId();
@@ -179,11 +224,12 @@ public static class TemplateService
     }
 
     /// <summary>Category visibility and graphic overrides for every category the destination can show.</summary>
-    private static ReportRow CopyCategories(Document doc, View src, View dst)
+    private static ReportRow CopyCategories(Document doc, View src, View dst, HashSet<long>? only)
     {
         int n = 0, skipped = 0;
         foreach (Category c in doc.Settings.Categories)
         {
+            if (only is not null && !only.Contains(c.Id.Id())) continue; // sub-categories follow their parent
             foreach (var cat in new[] { c }.Concat(c.SubCategories.Cast<Category>()))
             {
                 var id = cat.Id;
@@ -200,13 +246,22 @@ public static class TemplateService
         return new ReportRow(dst.Name, "V/G categories", ReportResult.Ok, $"{n} categories / sub-categories copied, {skipped} not applicable");
     }
 
-    /// <summary>Same filters in the same order with the source's overrides and visibility; filters only on the destination are kept.</summary>
-    private static ReportRow CopyFilters(View src, View dst)
+    /// <summary>
+    /// Filters with the source's overrides and visibility. Add + overwrite: add missing, overwrite existing, keep the destination's own;
+    /// Add new only: existing filters untouched; Replace all: the destination ends with exactly the (chosen) source filters in source order.
+    /// </summary>
+    private static ReportRow CopyFilters(View src, View dst, TransferOptions o)
     {
         var n = 0;
-        foreach (var f in src.GetOrderedFilters())
+        var removed = 0;
+        var chosen = src.GetOrderedFilters().Where(f => o.Filters is null || o.Filters.Contains(f.Id())).ToList();
+        if (o.FilterMode == FilterMode.ReplaceAll)
+            foreach (var f in dst.GetFilters()) { dst.RemoveFilter(f); removed++; }
+        foreach (var f in chosen)
         {
-            if (!dst.IsFilterApplied(f)) dst.AddFilter(f);
+            var had = dst.IsFilterApplied(f);
+            if (had && o.FilterMode == FilterMode.AddNew) continue;
+            if (!had) dst.AddFilter(f);
             dst.SetFilterOverrides(f, src.GetFilterOverrides(f));
             dst.SetFilterVisibility(f, src.GetFilterVisibility(f));
 #if REVIT2024_OR_GREATER
@@ -214,7 +269,7 @@ public static class TemplateService
 #endif
             n++;
         }
-        return new ReportRow(dst.Name, "filters", ReportResult.Ok, $"{n} filters copied with overrides");
+        return new ReportRow(dst.Name, "filters", ReportResult.Ok, $"{o.FilterMode}: {n} filters copied with overrides" + (removed > 0 ? $", {removed} removed first" : ""));
     }
 
     /// <summary>View templates can't be duplicated with View.Duplicate; copying the element works (Revit adds a number to the name).</summary>

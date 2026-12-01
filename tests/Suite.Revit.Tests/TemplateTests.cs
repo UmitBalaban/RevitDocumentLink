@@ -87,6 +87,71 @@ public class TemplateTests
     }
 
     [Test]
+    public void Templates_Transfer_ChosenCategoriesAndFilterModes()
+    {
+        var doc = _app.OpenDocumentFile(ViewsFixture());
+        try
+        {
+            var templates = TemplateService.ReadTemplates(doc);
+            var src = (View)doc.GetElement(templates.Single(t => t.Name == "DL Template A").Id.ToElementId());
+            var walls = new ElementId(BuiltInCategory.OST_Walls);
+            var rooms = new ElementId(BuiltInCategory.OST_Rooms);
+            var doors = new ElementId(BuiltInCategory.OST_Doors);
+            var red = new Color(255, 0, 0);
+            var blue = new Color(0, 0, 255);
+            View dst;
+            ElementId fA, fB, fOwn;
+            using (var t = new Transaction(doc, "prepare"))
+            {
+                t.Start();
+                fA = ParameterFilterElement.Create(doc, "DL F-A", new List<ElementId> { walls }).Id;
+                fB = ParameterFilterElement.Create(doc, "DL F-B", new List<ElementId> { walls }).Id;
+                fOwn = ParameterFilterElement.Create(doc, "DL F-Own", new List<ElementId> { walls }).Id;
+                foreach (var f in src.GetFilters()) src.RemoveFilter(f);
+                src.AddFilter(fA); src.SetFilterOverrides(fA, new OverrideGraphicSettings().SetProjectionLineColor(red));
+                src.AddFilter(fB); src.SetFilterOverrides(fB, new OverrideGraphicSettings().SetProjectionLineColor(red));
+                src.SetCategoryHidden(rooms, true);
+                src.SetCategoryHidden(doors, true);
+                dst = (View)doc.GetElement(TemplateService.DuplicateTemplate(doc, src));
+                foreach (var f in dst.GetFilters()) dst.RemoveFilter(f);
+                dst.SetCategoryHidden(rooms, false);
+                dst.SetCategoryHidden(doors, false);
+                dst.AddFilter(fA); dst.SetFilterOverrides(fA, new OverrideGraphicSettings().SetProjectionLineColor(blue));
+                dst.AddFilter(fOwn);
+                t.Commit();
+            }
+
+            var vg = TemplateService.VgCategories(doc, src.Id.Id());
+            Assert.That(vg.Select(v => v.Label), Has.Member("Model · " + Category.GetCategory(doc, BuiltInCategory.OST_Doors).Name));
+            Assert.That(TemplateService.TemplateFilters(doc, src.Id.Id()).Select(f => f.Name), Is.EqualTo(new[] { "DL F-A", "DL F-B" }));
+            var keys = new[] { TemplateService.VgKey, TemplateService.FiltersKey };
+            var targets = new List<long> { dst.Id.Id() };
+            string Report(List<DocumentLink.Core.Staging.ReportRow> r) => string.Join("\n", r.Select(x => $"{x.Item} {x.Action}: {x.Message}"));
+
+            // Only Doors from V/G; Add new only: F-A keeps its blue, F-B added, F-Own kept.
+            var r1 = TemplateService.Transfer(doc, src.Id.Id(), targets, keys, new TemplateService.TransferOptions
+                { Categories = new HashSet<long> { doors.Id() }, FilterMode = TemplateService.FilterMode.AddNew });
+            Assert.That(r1.Where(r => r.Result == DocumentLink.Core.Staging.ReportResult.Error), Is.Empty, Report(r1));
+            Assert.That(dst.GetCategoryHidden(doors), Is.True);
+            Assert.That(dst.GetCategoryHidden(rooms), Is.False, "rooms not chosen");
+            Assert.That(dst.GetFilterOverrides(fA).ProjectionLineColor.Blue, Is.EqualTo(255), "existing filter untouched");
+            Assert.That(dst.GetFilters().Select(f => f.Id()), Is.EquivalentTo(new[] { fA.Id(), fB.Id(), fOwn.Id() }));
+
+            // Add + overwrite, only F-A chosen: F-A turns red.
+            TemplateService.Transfer(doc, src.Id.Id(), targets, keys, new TemplateService.TransferOptions
+                { Categories = new HashSet<long>(), Filters = new HashSet<long> { fA.Id() }, FilterMode = TemplateService.FilterMode.AddOverwrite });
+            Assert.That(dst.GetFilterOverrides(fA).ProjectionLineColor.Red, Is.EqualTo(255));
+            Assert.That(dst.GetFilters(), Has.Count.EqualTo(3));
+
+            // Replace all: exactly the source filters in source order.
+            TemplateService.Transfer(doc, src.Id.Id(), targets, keys, new TemplateService.TransferOptions { FilterMode = TemplateService.FilterMode.ReplaceAll });
+            Assert.That(dst.GetOrderedFilters().Select(f => f.Id()), Is.EqualTo(new[] { fA.Id(), fB.Id() }));
+            Assert.That(dst.GetCategoryHidden(rooms), Is.True, "all categories when none chosen");
+        }
+        finally { doc.Close(false); }
+    }
+
+    [Test]
     public void Templates_Apply_RenameSwapDuplicateDelete()
     {
         var doc = _app.OpenDocumentFile(ViewsFixture());

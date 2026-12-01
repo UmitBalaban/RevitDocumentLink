@@ -266,6 +266,22 @@
                                     <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
                                         <TextBox Style="{StaticResource PbSearch}" Tag="Search settings" Text="{Binding SettingSearch, UpdateSourceTrigger=PropertyChanged}"/>
                                     </Border>
+                                    <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelStrip}">
+                                        <WrapPanel>
+                                            <TextBlock Text="V/G categories" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Command="{Binding ChooseVgCommand}" Margin="0,0,14,0"
+                                                    ToolTip="Which categories the V/G row copies (default: all)">
+                                                <TextBlock><Run Text="{Binding VgSummary, Mode=OneWay}"/><Run Text=" · Choose…"/></TextBlock>
+                                            </Button>
+                                            <TextBlock Text="Filters" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Command="{Binding ChooseFiltersCommand}" Margin="0,0,6,0"
+                                                    ToolTip="Which filters the Filters row copies (default: all)">
+                                                <TextBlock><Run Text="{Binding FilterSummary, Mode=OneWay}"/><Run Text=" · Choose…"/></TextBlock>
+                                            </Button>
+                                            <ComboBox Width="130" ItemsSource="{Binding FilterModes}" SelectedItem="{Binding FilterMode}"
+                                                      ToolTip="Add + overwrite: add missing, update existing, keep the destination's own. Add new only: existing filters untouched. Replace all: destination gets exactly these filters."/>
+                                        </WrapPanel>
+                                    </Border>
                                     <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
                                         <DockPanel>
                                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">

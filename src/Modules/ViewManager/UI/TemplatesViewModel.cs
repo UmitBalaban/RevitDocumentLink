@@ -228,13 +228,64 @@ public sealed partial class TemplatesViewModel : ObservableObject
         var id = Source.Id;
         try
         {
-            var list = await RevitTask.RunAsync(app => TemplateService.ReadSettings(app.ActiveUIDocument.Document, id));
+            var (list, vg, filters) = await RevitTask.RunAsync(app =>
+            {
+                var doc = app.ActiveUIDocument.Document;
+                return (TemplateService.ReadSettings(doc, id), TemplateService.VgCategories(doc, id), TemplateService.TemplateFilters(doc, id));
+            });
             if (Source?.Id != id) return;
+            SetPickerLists(vg, filters);
             foreach (var s in list) Settings.Add(new Tick<TemplateSetting> { Item = s, Label = s.Label, Group = s.Kind, IsChecked = ticked.Contains(s.Key) });
             TransferStatus = $"{list.Count} settings in {Source.Name}.";
         }
         catch (Exception ex) { Fail("Reading the template failed", ex); }
     }
+
+    // ---------- V/G and filter pickers ----------
+
+    private List<(long Id, string Label)> _vgAll = new();
+    private List<(long Id, string Label)> _filterAll = new();
+    private HashSet<long>? _vgChosen;     // null = all
+    private HashSet<long>? _filterChosen; // null = all
+    public string[] FilterModes => TemplateService.FilterMode.All;
+    [ObservableProperty] private string _filterMode = TemplateService.FilterMode.AddOverwrite;
+    public string VgSummary => _vgAll.Count == 0 ? "–" : $"{_vgChosen?.Count ?? _vgAll.Count}/{_vgAll.Count}";
+    public string FilterSummary => _filterAll.Count == 0 ? "–" : $"{_filterChosen?.Count ?? _filterAll.Count}/{_filterAll.Count}";
+
+    private void SetPickerLists(List<(long, string)> vg, List<(long, string)> filters)
+    {
+        _vgAll = vg; _filterAll = filters; _vgChosen = null; _filterChosen = null;
+        OnPropertyChanged(nameof(VgSummary));
+        OnPropertyChanged(nameof(FilterSummary));
+    }
+
+    private HashSet<long>? Pick(string heading, List<(long Id, string Label)> all, HashSet<long>? chosen)
+    {
+        var selected = all.Where(a => chosen is null || chosen.Contains(a.Id)).Select(a => a.Label).ToList();
+        var result = CheckListDialog.Ask(_owner(), heading, all.Select(a => a.Label), selected);
+        if (result is null) return chosen;
+        var set = new HashSet<string>(result);
+        var ids = all.Where(a => set.Contains(a.Label)).Select(a => a.Id).ToHashSet();
+        return ids.Count == all.Count ? null : ids;
+    }
+
+    [RelayCommand]
+    private void ChooseVg()
+    {
+        if (_vgAll.Count == 0) return;
+        _vgChosen = Pick("V/G categories to copy (sub-categories follow their category)", _vgAll, _vgChosen);
+        OnPropertyChanged(nameof(VgSummary));
+    }
+
+    [RelayCommand]
+    private void ChooseFilters()
+    {
+        if (_filterAll.Count == 0) return;
+        _filterChosen = Pick("Filters to copy", _filterAll, _filterChosen);
+        OnPropertyChanged(nameof(FilterSummary));
+    }
+
+    public TemplateService.TransferOptions Options() => new() { Categories = _vgChosen, Filters = _filterChosen, FilterMode = FilterMode };
 
     [RelayCommand]
     private void CheckShownSettings(string? on)
@@ -253,9 +304,10 @@ public sealed partial class TemplatesViewModel : ObservableObject
                 "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         var src = Source.Id;
         var ids = dest.Select(d => d.Id).ToList();
+        var options = Options();
         try
         {
-            var report = await RevitTask.RunAsync(app => TemplateService.Transfer(app.ActiveUIDocument.Document, src, ids, keys));
+            var report = await RevitTask.RunAsync(app => TemplateService.Transfer(app.ActiveUIDocument.Document, src, ids, keys, options));
             TransferStatus = $"{dest.Count} templates updated.";
             ReportWindow.Open(_owner(), "Template transfer", report);
         }
