@@ -175,6 +175,10 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _exportProtect = SettingsStore.Current.ExportProtect;
     /// <summary>Schedules tab only: export as Revit shows the schedule (read-only file).</summary>
     [ObservableProperty] private bool _keepScheduleFormatting;
+    /// <summary>Also list and export elements of loaded links (Model, Annotation, Spatial tabs); their rows are read-only.</summary>
+    [ObservableProperty] private bool _includeLinks;
+    public bool CanIncludeLinks => Tab is SourceTab.Model or SourceTab.Annotation or SourceTab.Spatial;
+    partial void OnIncludeLinksChanged(bool value) { if (!_quietProfileChange) _ = LoadCategoriesAsync(); }
     public bool IsSchedulesTab => Tab == SourceTab.Schedules;
     [ObservableProperty] private string _status = "";
     [ObservableProperty] private string _emptyText = "";
@@ -276,6 +280,7 @@ public partial class MainViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(CanExportByType));
         OnPropertyChanged(nameof(IsSchedulesTab));
+        OnPropertyChanged(nameof(CanIncludeLinks));
         var state = State(value);
         _selectedSet = new HashSet<ParamRow>(state.Selected);
         Selected.Clear();
@@ -366,13 +371,14 @@ public partial class MainViewModel : ObservableObject
         {
             var tab = Tab;
             var scope = Scope;
+            var links = IncludeLinks && CanIncludeLinks;
             var items = await RevitTask.RunAsync(app => tab switch
             {
                 SourceTab.Elements => ElementSource.ListTypes(app, scope),
                 SourceTab.Schedules => ElementSource.ListSchedules(app, scope),
-                SourceTab.Spatial => ElementSource.ListSpatial(app, scope),
-                SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope),
-                _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope),
+                SourceTab.Spatial => ElementSource.ListSpatial(app, scope, links),
+                SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope, links),
+                _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope, links),
             });
             if (tab != Tab) return; // the user switched tabs meanwhile; that tab loads its own list
             if (profile is not null)
@@ -1148,7 +1154,7 @@ public partial class MainViewModel : ObservableObject
 
         return new Profile
         {
-            Name = name, Tab = Tab, Scope = Scope, SortByType = SortByType, SingleSheet = SingleSheet, ByType = ExportByType,
+            Name = name, Tab = Tab, Scope = Scope, SortByType = SortByType, SingleSheet = SingleSheet, ByType = ExportByType, IncludeLinks = IncludeLinks,
             Sources = sources,
             // missing (greyed) parameters are part of Selected, so they stay in the profile
             Parameters = Selected.Select(s => new ProfileParameter { Key = s.Info.Key.ToString(), Name = s.Info.Name }).ToList(),
@@ -1279,6 +1285,7 @@ public partial class MainViewModel : ObservableObject
         {
             if (SelectedTabIndex != (int)p.Tab) SelectedTabIndex = (int)p.Tab;
             Scope = p.Scope;
+            IncludeLinks = p.IncludeLinks;
         }
         finally { _quietProfileChange = false; }
 
@@ -1341,6 +1348,7 @@ public partial class MainViewModel : ObservableObject
         SortByType = SortByType,
         ByType = ExportByType && CanExportByType,
         SingleSheet = SingleSheet,
+        IncludeLinks = IncludeLinks && CanIncludeLinks,
     };
 
     private void UpdateStatus()

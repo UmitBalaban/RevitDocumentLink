@@ -486,7 +486,8 @@
                             </Border>
                             <Button Style="{StaticResource PbIcon}" Content="&#xE72C;" Margin="6,0,0,0" Command="{Binding LoadCategoriesCommand}"
                                     ToolTip="Refresh categories (e.g. after changing the active view or the selection in Revit)"/>
-                            <CheckBox Content="Include linked files" Margin="16,0,0,0" IsEnabled="False" ToolTip="Coming in M5"/>
+                            <CheckBox Content="Include linked files" Margin="16,0,0,0" IsChecked="{Binding IncludeLinks}" IsEnabled="{Binding CanIncludeLinks}" ToolTipService.ShowOnDisabled="True"
+                                      ToolTip="Also list and export elements of loaded links (Model, Annotation, Spatial). Their rows are red and read-only; import skips them."/>
                             <CheckBox Content="Export by type" Margin="14,0,0,0" IsChecked="{Binding ExportByType}" IsEnabled="{Binding CanExportByType}"
                                       ToolTip="One row per element type (the types of the chosen elements) with type parameters only; edits go to the types. Not for rooms / spaces (no types)."/>
                         </StackPanel>

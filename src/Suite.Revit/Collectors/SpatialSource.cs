@@ -13,10 +13,12 @@ public static partial class ElementSource
         { BuiltInCategory.OST_Rooms, BuiltInCategory.OST_MEPSpaces, BuiltInCategory.OST_Areas };
 
     /// <summary>Spatial tab list: Rooms / Spaces / Areas with their element counts in scope (unplaced ones included).</summary>
-    public static List<CategoryItem> ListSpatial(UIApplication app, ElementScope scope)
+    public static List<CategoryItem> ListSpatial(UIApplication app, ElementScope scope, bool includeLinks = false)
     {
         var uidoc = app.ActiveUIDocument;
-        return ListSpatial(uidoc.Document, Scoped(uidoc, scope));
+        var scoped = Scoped(uidoc, scope);
+        if (includeLinks) scoped = scoped.Concat(LinkedElements(uidoc.Document, scope, SpatialCategories.Select(b => (long)(int)b).ToList()));
+        return ListSpatial(uidoc.Document, scoped);
     }
 
     /// <summary>Testable core of <see cref="ListSpatial(UIApplication, ElementScope)"/>.</summary>

@@ -13,7 +13,7 @@ public static class ViewTools
     /// <summary>Zooms to the elements without changing the selection.</summary>
     public static int Show(UIApplication app, IEnumerable<Element> elements)
     {
-        var ids = elements.Select(e => e.Id).ToList();
+        var ids = ElementSource.HostOnly(elements).Select(e => e.Id).ToList();
         if (ids.Count > 0) app.ActiveUIDocument.ShowElements(ids);
         return ids.Count;
     }
@@ -26,7 +26,7 @@ public static class ViewTools
         var doc = view.Document;
         if (!view.CanUseTemporaryVisibilityModes()) throw new InvalidOperationException($"'{view.Name}' can't isolate elements (schedules, sheets and legends can't).");
         var inView = new HashSet<long>(new FilteredElementCollector(doc, view.Id).WhereElementIsNotElementType().ToElementIds().Select(i => i.Id()));
-        var ids = elements.Select(e => e.Id).Where(i => inView.Contains(i.Id())).ToList();
+        var ids = ElementSource.HostOnly(elements).Select(e => e.Id).Where(i => inView.Contains(i.Id())).ToList();
         if (ids.Count == 0) return 0;
         using var t = new Transaction(doc, "DocumentLink: isolate");
         t.Start();
@@ -45,7 +45,7 @@ public static class ViewTools
         if (active is not View3D view || view.IsTemplate) throw new InvalidOperationException("Open a 3D view first – a section box needs a 3D view.");
         XYZ? min = null, max = null;
         var n = 0;
-        foreach (var e in elements)
+        foreach (var e in ElementSource.HostOnly(elements))
         {
             var bb = e.get_BoundingBox(null);
             if (bb is null) continue;

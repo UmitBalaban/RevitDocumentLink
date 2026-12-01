@@ -19,6 +19,8 @@ public sealed record ParamKey(ParamScope Scope, ParamOrigin Origin, string Id)
     public static readonly ParamKey Category = new(ParamScope.Instance, ParamOrigin.Pseudo, "CAT");
     public static readonly ParamKey Family = new(ParamScope.Instance, ParamOrigin.Pseudo, "FAM");
     public static readonly ParamKey TypeName = new(ParamScope.Instance, ParamOrigin.Pseudo, "TYPE");
+    /// <summary>"Source" column (only with Include linked files): the link name, empty for this model.</summary>
+    public static readonly ParamKey Source = new(ParamScope.Instance, ParamOrigin.Pseudo, "SRC");
     public static IReadOnlyList<ParamKey> Fixed { get; } = new[] { ElementId, Category, Family, TypeName };
 
     public override string ToString()
@@ -161,6 +163,16 @@ public sealed class ExportRequest
     public bool SingleSheet { get; init; }
     /// <summary>Export by type: one row per element type (types of the collected elements), type parameters only.</summary>
     public bool ByType { get; init; }
+    /// <summary>Also collect elements of loaded Revit links (Model, Annotation, Spatial tabs); their rows are read-only.</summary>
+    public bool IncludeLinks { get; init; }
+}
+
+/// <summary>Rows of linked-model elements carry "LINK:&lt;link&gt;|&lt;UniqueId&gt;" so import can refuse them (01 cl. 6.3).</summary>
+public static class LinkedRows
+{
+    public const string Prefix = "LINK:";
+    public static string Uid(string link, string uniqueId) => $"{Prefix}{link}|{uniqueId}";
+    public static bool Is(string? uid) => uid is not null && uid.StartsWith(Prefix, StringComparison.Ordinal);
 }
 
 /// <summary>A selected parameter in a profile: its key plus the name to show when the model doesn't have it.</summary>
@@ -189,6 +201,7 @@ public sealed class Profile
     public bool SortByType { get; set; }
     public bool SingleSheet { get; set; }
     public bool ByType { get; set; }
+    public bool IncludeLinks { get; set; }
     public bool IncludeInstructions { get; set; } = true;
     public bool ProtectReadOnly { get; set; }
     public bool OpenFileAfterExport { get; set; } = true;

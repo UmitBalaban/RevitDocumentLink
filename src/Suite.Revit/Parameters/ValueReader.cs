@@ -9,29 +9,35 @@ public static class ValueReader
 {
     /// <summary>Fixed columns followed by the selected parameters, in the user's order.</summary>
     public static List<ParamInfo> Columns(ExportRequest req, IReadOnlyDictionary<string, ParamInfo> infoByKey) =>
-        ParamKey.Fixed.Select(FixedInfo)
+        ParamKey.Fixed.Take(1).Concat(req.IncludeLinks ? new[] { ParamKey.Source } : Array.Empty<ParamKey>()).Concat(ParamKey.Fixed.Skip(1)).Select(FixedInfo)
             .Concat(req.Parameters.Where(k => !req.ByType || k.Scope == ParamScope.Type).Select(k => infoByKey.TryGetValue(k.ToString(), out var i) ? i : Unknown(k)))
             .ToList();
 
     /// <summary>Splits the (already sorted) elements into worksheets: one per category, or one "Data" sheet.</summary>
-    public static List<(string Name, List<long> Ids)> PlanSheets(IEnumerable<Element> elements, bool singleSheet) =>
+    public static List<(string Name, List<long> Ids)> PlanSheets(IEnumerable<Element> elements, bool singleSheet, Document? host = null) =>
         elements.GroupBy(e => singleSheet ? "Data" : e.Category?.Name ?? "Other")
-            .Select(g => (g.Key, g.Select(e => e.Id.Id()).ToList()))
+            .Select(g => (g.Key, g.Select(e => host is null ? e.Id.Id() : ElementSource.RefOf(host, e)).ToList()))
             .ToList();
 
     /// <summary>Reads one batch of rows. Called repeatedly so the window can show progress and cancel between batches.</summary>
     public static List<RowData> ReadRows(Document doc, IEnumerable<long> ids, IReadOnlyList<ParamInfo> columns)
     {
         var rows = new List<RowData>();
+        var links = ElementSource.Links(doc);
         foreach (var id in ids)
         {
-            var e = doc.GetElement(id.ToElementId());
+            var e = ElementSource.Resolve(doc, id, links);
             if (e is null) continue; // deleted since the export started
+            var linked = e.Document.IsLinked;
             var values = new object?[columns.Count];
             var kinds = new CellKind[columns.Count];
             for (int c = 0; c < columns.Count; c++)
+            {
                 (values[c], kinds[c]) = Read(e, columns[c].Key);
-            rows.Add(new RowData { UniqueId = e.UniqueId, ElementId = e.Id.Id(), Values = values, Kinds = kinds });
+                if (linked) kinds[c] = CellKind.Linked;
+            }
+            var uid = linked ? LinkedRows.Uid(ElementSource.LinkName(e.Document), e.UniqueId) : e.UniqueId;
+            rows.Add(new RowData { UniqueId = uid, ElementId = e.Id.Id(), Values = values, Kinds = kinds });
         }
         return rows;
     }
@@ -46,6 +52,7 @@ public static class ValueReader
                 "CAT" => (e.Category?.Name ?? "", CellKind.ReadOnly),
                 "FAM" => (ElementSource.FamilyName(e), CellKind.ReadOnly),
                 "TYPE" => (ElementSource.TypeName(e), e.GetTypeId() == ElementId.InvalidElementId ? CellKind.ReadOnly : CellKind.Editable),
+                "SRC" => (e.Document.IsLinked ? ElementSource.LinkName(e.Document) : "", CellKind.ReadOnly),
                 _ => (null, CellKind.Missing),
             };
         }
@@ -154,7 +161,7 @@ public static class ValueReader
     private static ParamInfo FixedInfo(ParamKey k) => new()
     {
         Key = k,
-        Name = k.Id switch { "ID" => "Element Id", "CAT" => "Category", "FAM" => "Family", _ => "Type" },
+        Name = k.Id switch { "ID" => "Element Id", "SRC" => "Source", "CAT" => "Category", "FAM" => "Family", _ => "Type" },
         IsReadOnly = k.Id != "TYPE",
         DataType = "Text",
         StorageType = "Custom Parameter",

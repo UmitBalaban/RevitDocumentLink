@@ -114,7 +114,7 @@ public static partial class ElementSource
         var doc = app.ActiveUIDocument.Document;
         if (req.Tab == SourceTab.Spatial && !req.SingleSheet)
         {
-            var plan = ValueReader.PlanSheets(Collect(app, req), false);
+            var plan = ValueReader.PlanSheets(Collect(app, req), false, doc);
             foreach (var bic in new[] { BuiltInCategory.OST_Rooms, BuiltInCategory.OST_MEPSpaces })
             {
                 var cat = Category.GetCategory(doc, bic);
@@ -124,7 +124,7 @@ public static partial class ElementSource
             return plan;
         }
         if (req.Tab != SourceTab.Schedules || req.SingleSheet)
-            return ValueReader.PlanSheets(Collect(app, req), req.SingleSheet);
+            return ValueReader.PlanSheets(Collect(app, req), req.SingleSheet, doc);
         return req.ScheduleIds
             .Select(id => (doc.GetElement(id.ToElementId())?.Name ?? id.ToString(),
                 req.ByType ? TypesOf(ScheduleElementIds(doc, id).Select(i => doc.GetElement(i.ToElementId())).Where(e => e is not null)).Select(t => t.Id.Id()).ToList()

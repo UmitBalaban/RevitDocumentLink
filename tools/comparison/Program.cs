@@ -6,7 +6,7 @@ var rows = new List<string[]>
 {
     // Module, DiRoots product > page, Feature, DiRoots, DocumentLink, Our note, Decision, Priority, Effort
     R("Excel Sync","SheetLink > all tabs","Scope: whole model / active view / current selection","Var","Var","Model, Annotation, Elements","-","",""),
-    R("Excel Sync","SheetLink > all tabs","Include linked files","Var","Yok","Checkbox var ama kapalı (\"Coming in M5\")","Tamamla","P2","M"),
+    R("Excel Sync","SheetLink > all tabs","Include linked files","Var","Var","0.31.0: Model / Annotation / Spatial; aynı sayfada Source sütunu, kırmızı kilitli satır, import almaz","-","",""),
     R("Excel Sync","SheetLink > all tabs","Export by Type ID (one row per type)","Var","Var","0.24.0: tip başına satır, sadece tip parametreleri; profile kaydediliyor","-","",""),
     R("Excel Sync","SheetLink > all tabs","Hide unchecked, search per list","Var","Var","","-","",""),
     R("Excel Sync","SheetLink > all tabs","Available/Selected parameter lists, reorder = column order","Var","Var","Sürükle-bırak ve kısayollar da var","-","",""),

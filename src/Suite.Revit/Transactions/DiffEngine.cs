@@ -16,8 +16,13 @@ public static class DiffEngine
 
         foreach (var sheet in sheets)
         {
+            var linkedRows = sheet.Rows.Where(r => LinkedRows.Is(r.UniqueId)).ToList();
+            if (linkedRows.Count > 0)
+                changes.Add(Make(sheet, linkedRows[0], null, sheet.Columns[0], CellKind.Linked, "", "",
+                    ChangeStatus.Error, $"{linkedRows.Count} rows from linked models are not imported (read-only)"));
             foreach (var row in sheet.Rows)
             {
+                if (LinkedRows.Is(row.UniqueId)) continue; // linked-model rows are for reference only (01 cl. 6.3), reported once per sheet above
                 var e = string.IsNullOrEmpty(row.UniqueId) ? null : doc.GetElement(row.UniqueId);
                 var matchedById = false;
                 if (e is null && string.IsNullOrEmpty(row.UniqueId) && row.ElementId > 0)

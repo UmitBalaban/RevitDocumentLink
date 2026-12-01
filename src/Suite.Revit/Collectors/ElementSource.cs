@@ -22,7 +22,7 @@ public static partial class ElementSource
     /// Categories with elements in scope. Model tab = Model + AnalyticalModel categories plus groups;
     /// imported CAD categories (no BuiltInCategory, e.g. "Details.dwg") are left out.
     /// </summary>
-    public static List<CategoryItem> ListCategories(UIApplication app, CategoryType type, ElementScope scope)
+    public static List<CategoryItem> ListCategories(UIApplication app, CategoryType type, ElementScope scope, bool includeLinks = false)
     {
         var uidoc = app.ActiveUIDocument;
         var doc = uidoc.Document;
@@ -30,7 +30,8 @@ public static partial class ElementSource
         foreach (Category c in doc.Settings.Categories) topLevel.Add(c.Id.Id());
 
         var found = new Dictionary<long, (Category Cat, int Count)>();
-        foreach (var e in Scoped(uidoc, scope))
+        var elements = includeLinks ? Scoped(uidoc, scope).Concat(AllLinkedElements(doc, scope)) : Scoped(uidoc, scope);
+        foreach (var e in elements)
         {
             var c = e.Category;
             if (c is null || !OnTab(c, type, topLevel)) continue;
@@ -68,6 +69,8 @@ public static partial class ElementSource
             _ => Scoped(uidoc, req.Scope)
                     .Where(e => e.Category is not null && req.CategoryIds.Contains(e.Category.Id.Id())),
         };
+        if (req.IncludeLinks && req.Tab is SourceTab.Model or SourceTab.Annotation or SourceTab.Spatial)
+            elements = elements.Concat(LinkedElements(doc, req.Scope, req.CategoryIds));
 
         var list = elements.Distinct(new IdComparer()).ToList();
         if (req.ByType) return TypesOf(list);
@@ -85,7 +88,7 @@ public static partial class ElementSource
     public static int SelectInRevit(UIApplication app, IEnumerable<Element> elements)
     {
         var uidoc = app.ActiveUIDocument;
-        var ids = elements.Select(e => e.Id).ToList();
+        var ids = HostOnly(elements).Select(e => e.Id).ToList();
         uidoc.Selection.SetElementIds(ids);
         if (ids.Count > 0) uidoc.ShowElements(ids);
         return ids.Count;
@@ -120,7 +123,7 @@ public static partial class ElementSource
 
     private sealed class IdComparer : IEqualityComparer<Element>
     {
-        public bool Equals(Element? x, Element? y) => x?.Id == y?.Id;
+        public bool Equals(Element? x, Element? y) => x?.Id == y?.Id && object.Equals(x?.Document, y?.Document);
         public int GetHashCode(Element obj) => obj.Id.GetHashCode();
     }
 }
