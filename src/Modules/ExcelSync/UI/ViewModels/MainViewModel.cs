@@ -258,6 +258,7 @@ public partial class MainViewModel : ObservableObject
     partial void OnSelectedTabIndexChanged(int value)
     {
         IsPreviewTab = value == PreviewTabIndex;
+        if (IsPreviewTab && !HasPreview && Categories.Any(c => c.IsChecked)) _ = RefreshPreviewAsync();
         if (IsPreviewTab || (int)Tab == value) return;
 
         // Park the current tab's checked categories and selected parameters, then restore the new tab's.
@@ -812,6 +813,36 @@ public partial class MainViewModel : ObservableObject
         catch (IOException) { return true; }
     }
 
+    /// <summary>
+    /// Reads the planned sheets' values (export and Preview / Edit). In batches: Revit runs one batch per idle cycle,
+    /// the window repaints and Cancel works in between.
+    /// </summary>
+    private async Task<List<SheetData>> ReadSheetsAsync(List<(string Name, List<long> Ids)> plan, List<ParamInfo> columns, CancellationToken ct)
+    {
+        var total = Math.Max(1, plan.Sum(p => p.Ids.Count));
+        var done = 0;
+        var sheets = new List<SheetData>();
+        for (int i = 0; i < plan.Count; i++)
+        {
+            var (name, ids) = plan[i];
+            var sheet = new SheetData { Name = name, Columns = columns };
+            for (int start = 0; start < ids.Count; start += ReadBatch)
+            {
+                ct.ThrowIfCancellationRequested();
+                BusyText = $"Reading values [{i + 1}/{plan.Count} sheets] · {done:N0} / {total:N0} elements";
+                Progress = 90.0 * done / total;
+                var batch = ids.GetRange(start, Math.Min(ReadBatch, ids.Count - start));
+                sheet.Rows.AddRange(await RevitTask.RunAsync(app => ValueReader.ReadRows(app.ActiveUIDocument.Document, batch, columns)));
+                done += batch.Count;
+            }
+            ct.ThrowIfCancellationRequested();
+            BusyText = $"Building dropdown lists [{i + 1}/{plan.Count} sheets]";
+            await RevitTask.RunAsync(app => ValueReader.AddLists(app.ActiveUIDocument.Document, sheet));
+            sheets.Add(sheet);
+        }
+        return sheets;
+    }
+
     private async Task RunExportAsync(string path)
     {
         SaveExportOptions();
@@ -865,28 +896,7 @@ public partial class MainViewModel : ObservableObject
                     ReplaceExistingSheets = replace,
                 };
 
-                // Read in batches: Revit runs one batch per idle cycle, the window repaints and Cancel works in between.
-                var total = plan.Sum(p => p.Ids.Count);
-                var done = 0;
-                var sheets = new List<SheetData>();
-                for (int i = 0; i < plan.Count; i++)
-                {
-                    var (name, ids) = plan[i];
-                    var sheet = new SheetData { Name = name, Columns = columns };
-                    for (int start = 0; start < ids.Count; start += ReadBatch)
-                    {
-                        ct.ThrowIfCancellationRequested();
-                        BusyText = $"Reading values [{i + 1}/{plan.Count} sheets] · {done:N0} / {total:N0} elements";
-                        Progress = 90.0 * done / total;
-                        var batch = ids.GetRange(start, Math.Min(ReadBatch, ids.Count - start));
-                        sheet.Rows.AddRange(await RevitTask.RunAsync(app => ValueReader.ReadRows(app.ActiveUIDocument.Document, batch, columns)));
-                        done += batch.Count;
-                    }
-                    ct.ThrowIfCancellationRequested();
-                    BusyText = $"Building dropdown lists [{i + 1}/{plan.Count} sheets]";
-                    await RevitTask.RunAsync(app => ValueReader.AddLists(app.ActiveUIDocument.Document, sheet));
-                    sheets.Add(sheet);
-                }
+                var sheets = await ReadSheetsAsync(plan, columns, ct);
 
                 var progress = new Progress<(int Index, int Count)>(p =>
                 {

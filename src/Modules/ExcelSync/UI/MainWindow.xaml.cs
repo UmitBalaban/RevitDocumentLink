@@ -60,8 +60,73 @@ public partial class MainWindow : Window
         Logo.Source = new BitmapImage(new Uri(
             $"pack://application:,,,/DocumentLink.ExcelSync;component/Resources/Icons/icon_{(ThemeManager.IsDark ? "dark" : "light")}_32.png"));
 
+    // ---------- Preview / Edit grid ----------
+
+    /// <summary>Background of a preview cell: by kind (type yellow, read-only red, missing grey); edited cells are bold.</summary>
+    private sealed class CellLook : IMultiValueConverter
+    {
+        private readonly FrameworkElement _host;
+        private readonly int _column;
+        private readonly bool _weight;
+        public CellLook(FrameworkElement host, int column, bool weight) { _host = host; _column = column; _weight = weight; }
+
+        public object? Convert(object[] values, Type targetType, object? parameter, System.Globalization.CultureInfo culture)
+        {
+            if (values.Length == 0 || values[0] is not PreviewRow row || _column >= row.Kinds.Length) return _weight ? FontWeights.Normal : DependencyProperty.UnsetValue;
+            if (_weight) return row.IsCellEdited(_column) ? FontWeights.Bold : FontWeights.Normal;
+            var key = row.Kinds[_column] switch
+            {
+                CellKind.Type => "TypeBg",
+                CellKind.ReadOnly or CellKind.Linked => "RoBg",
+                CellKind.Missing => "MissBg",
+                _ => null,
+            };
+            return key is null ? DependencyProperty.UnsetValue : _host.TryFindResource(key);
+        }
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object? parameter, System.Globalization.CultureInfo culture) => throw new NotSupportedException();
+    }
+
+    /// <summary>One text column per sheet column, bound to the row indexer; colours by cell kind.</summary>
+    private void BuildPreviewColumns()
+    {
+        PreviewGrid.Columns.Clear();
+        PreviewEmpty.Visibility = _vm.HasPreview ? Visibility.Collapsed : Visibility.Visible;
+        if (_vm.CurrentPreview is not { } sheet) return;
+        var titles = Core.Excel.WorkbookWriter.HeaderTitles(sheet.Data.Columns);
+        for (var i = 0; i < sheet.Data.Columns.Count; i++)
+        {
+            var info = sheet.Data.Columns[i];
+            var col = i;
+            MultiBinding Look(bool weight)
+            {
+                var mb = new MultiBinding { Converter = new CellLook(this, col, weight) };
+                mb.Bindings.Add(new Binding("."));
+                mb.Bindings.Add(new Binding($"[{col}]"));
+                return mb;
+            }
+            var style = new Style(typeof(DataGridCell));
+            style.Setters.Add(new Setter(BackgroundProperty, Look(false)));
+            style.Setters.Add(new Setter(FontWeightProperty, Look(true)));
+            PreviewGrid.Columns.Add(new DataGridTextColumn
+            {
+                Header = titles[i], Width = i == 0 ? 80 : 130, CellStyle = style,
+                IsReadOnly = info.Key.Origin == ParamOrigin.Pseudo && !info.Key.Equals(ParamKey.TypeName),
+                Binding = new Binding($"[{col}]") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.LostFocus },
+            });
+        }
+    }
+
+    /// <summary>Read-only and missing cells can't be edited.</summary>
+    private void PreviewGrid_BeginningEdit(object? sender, DataGridBeginningEditEventArgs e)
+    {
+        var col = PreviewGrid.Columns.IndexOf(e.Column);
+        if (e.Row.Item is PreviewRow row && col >= 0 && col < row.Kinds.Length && !PreviewRow.CanEdit(row.Kinds[col])) e.Cancel = true;
+    }
+
     private void OnVmPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(MainViewModel.CurrentPreview) or nameof(MainViewModel.HasPreview)) BuildPreviewColumns();
         if (e.PropertyName is nameof(MainViewModel.ShowInstance) or nameof(MainViewModel.ShowType) or nameof(MainViewModel.ShowReadOnly))
             UpdateChips();
         else if (e.PropertyName == nameof(MainViewModel.Scope)) // a profile can change the scope
@@ -213,8 +278,8 @@ public partial class MainWindow : Window
     {
         var menu = NewMenu();
         menu.Items.Add(MenuItem("Import from Excel…", () => _vm.ImportCommand.Execute(null), gesture: "Ctrl+I"));
-        menu.Items.Add(MenuItem("Preview import…", () => { }, enabled: false,
-            tooltip: "Opens the workbook in Preview / Edit to review it before updating the model – coming in M6.5"));
+        menu.Items.Add(MenuItem("Preview import…", () => _ = _vm.PreviewImportAsync(),
+            tooltip: "Opens the workbook in Preview / Edit to check and edit it before updating the model"));
         if (_vm.RecentFiles.Count > 0)
         {
             menu.Items.Add(new Separator());

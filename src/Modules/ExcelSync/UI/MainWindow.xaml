@@ -395,14 +395,44 @@
                     </DockPanel>
                 </Border>
 
-                <!-- ===== Preview / Edit tab (M6.5) ===== -->
+                <!-- ===== Preview / Edit tab (comparison 2026-12-01, P1) ===== -->
                 <Border Visibility="{Binding IsPreviewTab, Converter={StaticResource BoolToVis}}" Margin="12" Style="{StaticResource Panel}">
-                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460">
-                        <TextBlock Text="▦" FontFamily="{StaticResource Symbols}" FontSize="36" HorizontalAlignment="Center" Foreground="{DynamicResource Accent}"/>
-                        <TextBlock Text="Preview / Edit" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,4"/>
-                        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource Muted}"
-                                   Text="Shows the sheets exactly as they will be exported, lets you edit cells and update the model without Excel. Coming in M6.5."/>
-                    </StackPanel>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button Style="{StaticResource PbGhost}" Content="Reset" Command="{Binding ResetPreviewCommand}" Margin="0,0,6,0"
+                                            ToolTip="Discard the edits: rebuild from the model, or read the workbook again"/>
+                                    <Button Style="{StaticResource PbPrimary}" Command="{Binding UpdateModelCommand}"
+                                            ToolTip="Compare with the model, review the changes, apply them in one Revit Undo step">
+                                        <TextBlock><Run Text="Update Model"/><Run Text=" ("/><Run Text="{Binding PreviewEditCount, Mode=OneWay}"/><Run Text=" edited)"/></TextBlock>
+                                    </Button>
+                                </StackPanel>
+                                <WrapPanel>
+                                    <ComboBox Width="240" ItemsSource="{Binding PreviewSheets}" SelectedItem="{Binding CurrentPreview}" ToolTip="Worksheet"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Refresh from model" Command="{Binding RefreshPreviewCommand}" Margin="6,0,4,0"
+                                            ToolTip="Build the preview from the checked categories / schedules and selected parameters of the last source tab"/>
+                                    <Button Style="{StaticResource PbButton}" Content="Open workbook…" Command="{Binding PreviewImportCommand}" Margin="0,0,12,0"
+                                            ToolTip="Preview import: open a DocumentLink workbook here to check and edit it before updating the model"/>
+                                    <TextBlock Text="{Binding PreviewSource}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                </WrapPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Text="White = instance value · yellow = type value (changes every element of the type) · red = read-only · grey = the element has no such parameter · bold = edited."/>
+                        </Border>
+                        <Grid>
+                            <DataGrid x:Name="PreviewGrid" ItemsSource="{Binding CurrentPreview.Rows}" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                                      HeadersVisibility="Column" SelectionUnit="Cell" EnableRowVirtualization="True" EnableColumnVirtualization="True" FrozenColumnCount="2"
+                                      BeginningEdit="PreviewGrid_BeginningEdit" Background="{DynamicResource Surface}" GridLinesVisibility="All"
+                                      HorizontalGridLinesBrush="{DynamicResource Border}" VerticalGridLinesBrush="{DynamicResource Border}"/>
+                            <TextBlock x:Name="PreviewEmpty" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460" Style="{StaticResource Muted}"
+                                       Text="Tick categories and parameters on a source tab, then Refresh from model – or Open workbook… to check an Excel file before updating the model.">
+                            </TextBlock>
+                        </Grid>
+                    </DockPanel>
                 </Border>
 
                 <!-- ===== Source tabs: toolbar + four columns ===== -->

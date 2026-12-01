@@ -38,6 +38,7 @@
     <ProjectReference Include="..\..\src\Modules\ParamManager\ParamManager.csproj" />
     <ProjectReference Include="..\..\src\Modules\ViewManager\ViewManager.csproj" />
     <ProjectReference Include="..\..\src\Modules\SheetBuilder\SheetBuilder.csproj" />
+    <ProjectReference Include="..\..\src\Modules\ExcelSync\ExcelSync.csproj" />
   </ItemGroup>
 
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
