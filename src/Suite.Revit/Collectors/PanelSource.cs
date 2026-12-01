@@ -44,7 +44,7 @@ public static class PanelSource
     /// <summary>Testable core: every electrical equipment instance of the collector, grouped by distribution system.</summary>
     public static List<CategoryItem> ListPanels(FilteredElementCollector c) =>
         c.OfCategory(BuiltInCategory.OST_ElectricalEquipment).WhereElementIsNotElementType().OfType<FamilyInstance>()
-            .Where(f => f.MEPModel is ElectricalEquipment)
+            .Where(f => f.MEPModel is not null)
             .Select(f => new CategoryItem(f.Id.Id(), Name(f), nameof(BuiltInCategory.OST_ElectricalEquipment), CategoryType.Model,
                 Circuits(f).Count, SystemName(f)))
             .OrderBy(i => i.Group, StringComparer.CurrentCultureIgnoreCase).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
