@@ -449,6 +449,12 @@
                                 </Border>
                                 <ListBox ItemsSource="{Binding SourcesView}" SelectedItem="{Binding Source}" DisplayMemberPath="Name" Style="{StaticResource PbList}"
                                          VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                    <ListBox.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Select instances in Revit" Command="{Binding PlacementTarget.DataContext.FamilyInstancesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="select:source"/>
+                                            <MenuItem Header="Isolate instances in active view" Command="{Binding PlacementTarget.DataContext.FamilyInstancesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="isolate:source"/>
+                                        </ContextMenu>
+                                    </ListBox.ContextMenu>
                                     <ListBox.GroupStyle>
                                         <GroupStyle>
                                             <GroupStyle.HeaderTemplate>
@@ -508,6 +514,12 @@
                                     <CheckBox Content="Checked only" IsChecked="{Binding TargetsCheckedOnly}" Foreground="{DynamicResource TextMuted}"/>
                                 </Border>
                                 <ListBox ItemsSource="{Binding TargetsView}" Style="{StaticResource PbList}" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                    <ListBox.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Select instances of ticked families" Command="{Binding PlacementTarget.DataContext.FamilyInstancesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="select:targets"/>
+                                            <MenuItem Header="Isolate instances of ticked families" Command="{Binding PlacementTarget.DataContext.FamilyInstancesCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="isolate:targets"/>
+                                        </ContextMenu>
+                                    </ListBox.ContextMenu>
                                     <ListBox.GroupStyle>
                                         <GroupStyle>
                                             <GroupStyle.HeaderTemplate>

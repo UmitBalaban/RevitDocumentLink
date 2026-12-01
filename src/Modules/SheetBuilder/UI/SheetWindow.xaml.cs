@@ -149,6 +149,27 @@ public partial class SheetWindow : Window
         }
     }
 
+    /// <summary>Right-click on a column header: parameter columns, or remove this one (the row menu stays for cells).</summary>
+    private void Grid_HeaderRightClick(object sender, MouseButtonEventArgs e)
+    {
+        DependencyObject? d = e.OriginalSource as DependencyObject;
+        while (d is not null and not System.Windows.Controls.Primitives.DataGridColumnHeader) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        if (d is not System.Windows.Controls.Primitives.DataGridColumnHeader header) return;
+        var menu = new ContextMenu { Resources = Resources, PlacementTarget = header };
+        var add = new MenuItem { Header = "Parameter columns…" };
+        add.Click += (_, _) => _active.ChooseColumnsCommand.Execute(null);
+        menu.Items.Add(add);
+        if (header.Column is { } col && _paramColumns.Contains(col))
+        {
+            var name = (string)col.Header;
+            var remove = new MenuItem { Header = $"Remove '{name}' column" };
+            remove.Click += async (_, _) => await _active.SetColumnsAsync(_active.Columns.Where(c => c != name).ToList());
+            menu.Items.Add(remove);
+        }
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _active.SetSelection(Grid.SelectedItems.OfType<SheetRow>());
     private void SheetViewsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SheetViews.SetSelection(SheetViewsGrid.SelectedItems.OfType<SheetViewRow>());
 

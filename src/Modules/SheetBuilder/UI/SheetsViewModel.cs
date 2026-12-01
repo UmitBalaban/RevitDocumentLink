@@ -166,6 +166,7 @@ public sealed partial class SheetsViewModel : ObservableObject
         IsPlaceholders = placeholders;
         _columns = RememberedColumns[placeholders ? 1 : 0].ToList();
         SheetViews = placeholders ? null! : new SheetViewsViewModel(() => Owner?.Invoke());
+        if (!placeholders) SheetViews.SetSource = () => (SetNames, InSet);
         Revisions = placeholders ? null! : new RevisionsViewModel(() => Owner?.Invoke());
         RowsView = CollectionViewSource.GetDefaultView(Rows);
         RowsView.Filter = Filter;
@@ -561,6 +562,10 @@ public sealed partial class SheetsViewModel : ObservableObject
     }
 
     // ---------- Sets ----------
+
+    /// <summary>Is the sheet in the named set (or print set)?</summary>
+    public bool InSet(string set, long sheetId) =>
+        Rows.FirstOrDefault(r => r.Info.Id == sheetId)?.Info.UniqueId is { } uid && (FindSet(set)?.UniqueIds.Contains(uid) ?? false);
 
     private NamedSet? FindSet(string name) => name.StartsWith(PrintPrefix)
         ? Lookups.PrintSets.FirstOrDefault(s => s.Name == name.Substring(PrintPrefix.Length))

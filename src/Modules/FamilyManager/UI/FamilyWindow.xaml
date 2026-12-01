@@ -355,7 +355,8 @@
                                         <TextBox Style="{StaticResource PbSearch}" Tag="Search family, folder" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="190" Margin="0,0,12,0"/>
                                         <Button Style="{StaticResource PbGhost}" Content="Check shown" Command="{Binding CheckShownCommand}" CommandParameter="true" Margin="0,0,4,0"/>
                                         <Button Style="{StaticResource PbGhost}" Content="Uncheck shown" Command="{Binding CheckShownCommand}" CommandParameter="false" Margin="0,0,12,0"/>
-                                        <CheckBox Content="Checked only" IsChecked="{Binding CheckedOnly}" VerticalAlignment="Center"/>
+                                        <CheckBox Content="Checked only" IsChecked="{Binding CheckedOnly}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <CheckBox Content="Tree by folder" IsChecked="{Binding GroupByFolder}" VerticalAlignment="Center" ToolTip="Group the families by library and folder (click a group to fold it)"/>
                                     </WrapPanel>
                                 </Border>
                                 <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
@@ -370,7 +371,27 @@
                                         <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
                                 </Border>
-                                <DataGrid ItemsSource="{Binding RowsView}" SelectionMode="Extended">
+                                <DataGrid ItemsSource="{Binding RowsView}" SelectionMode="Extended" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                    <DataGrid.GroupStyle>
+                                        <GroupStyle>
+                                            <GroupStyle.ContainerStyle>
+                                                <Style TargetType="GroupItem">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="GroupItem">
+                                                                <Expander IsExpanded="True" Foreground="{DynamicResource Text}">
+                                                                    <Expander.Header>
+                                                                        <TextBlock FontWeight="SemiBold"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ("/><Run Text="{Binding ItemCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                                                    </Expander.Header>
+                                                                    <ItemsPresenter/>
+                                                                </Expander>
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </GroupStyle.ContainerStyle>
+                                        </GroupStyle>
+                                    </DataGrid.GroupStyle>
                                     <DataGrid.Columns>
                                         <DataGridTemplateColumn Width="34">
                                             <DataGridTemplateColumn.CellTemplate>

@@ -49,6 +49,13 @@ public sealed partial class SheetViewsViewModel : ObservableObject
     [ObservableProperty] private bool _emptyOnly;
     [ObservableProperty] private string _layoutSheet = "-1";
     [ObservableProperty] private bool _duplicateIfPlaced;
+    /// <summary>Sheet set filter; the names and members come from the Sheets tab (its sets and Revit print sets).</summary>
+    [ObservableProperty] private string _setFilter = SheetsViewModel.AnySet;
+    public IEnumerable<string> SetNames => SetSource?.Invoke().Names ?? new[] { SheetsViewModel.AnySet };
+    public Func<(IEnumerable<string> Names, Func<string, long, bool> InSet)>? SetSource { get; set; }
+    partial void OnSetFilterChanged(string value) { if (string.IsNullOrEmpty(value)) SetFilter = SheetsViewModel.AnySet; else RowsView.Refresh(); }
+    public void RefreshSets() => OnPropertyChanged(nameof(SetNames));
+
     [ObservableProperty] private string _status = "";
 
     public SheetViewsViewModel(Func<Window?> owner)
@@ -57,6 +64,7 @@ public sealed partial class SheetViewsViewModel : ObservableObject
         RowsView = new ListCollectionView(Rows)
         {
             Filter = o => o is SheetViewRow r && (!EmptyOnly || r.Sheet.Views.Count == 0) &&
+                (SetFilter == SheetsViewModel.AnySet || SetSource is null || SetSource().InSet(SetFilter, r.Sheet.SheetId)) &&
                 (Search.Length == 0 || r.Number.ContainsIgnoreCase(Search) || r.Name.ContainsIgnoreCase(Search) || r.ViewsText.ContainsIgnoreCase(Search)),
         };
     }

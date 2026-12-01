@@ -96,6 +96,22 @@ public sealed partial class TemplatesViewModel : ObservableObject
     public int PendingCount => Rows.Count(r => r.State is RowState.ToDuplicate or RowState.Modified or RowState.ToDelete);
     public void SetSelection(IEnumerable<TemplateRow> rows) => _selected = rows.ToList();
 
+    /// <summary>Opens Revit's View Templates dialog (the API can't preselect a template, so its name goes to the clipboard).</summary>
+    [RelayCommand]
+    private async Task EditInRevitAsync()
+    {
+        var r = _selected.FirstOrDefault(x => !x.IsCopy);
+        if (r is null) { Status = "Select a template first."; return; }
+        if (PendingCount > 0) { MessageBox.Show(_owner(), "Apply or revert the staged changes first – Revit's dialog edits the model directly.", "DocumentLink"); return; }
+        try { Clipboard.SetText(r.Name ?? ""); } catch (Exception ex) { Log.Error("Clipboard copy failed", ex); }
+        try
+        {
+            await RevitTask.RunAsync(app => app.PostCommand(Autodesk.Revit.UI.RevitCommandId.LookupPostableCommandId(Autodesk.Revit.UI.PostableCommand.ManageViewTemplates)));
+            Status = $"Revit's View Templates dialog opens – '{r.Name}' is on the clipboard. Press Reload here afterwards.";
+        }
+        catch (Exception ex) { Fail("Opening the dialog failed", ex); }
+    }
+
     public async Task LoadAsync()
     {
         try

@@ -223,6 +223,8 @@
                                 <TextBlock Text="Schedules tab only · file cannot be imported back" Style="{StaticResource Muted}" FontSize="11"/>
                             </StackPanel>
                         </CheckBox>
+                        <CheckBox Content="Remove unit symbols (numbers as numbers)" IsChecked="{Binding RemoveUnitSymbols}" Margin="22,2,0,3"
+                                  IsEnabled="{Binding KeepScheduleFormatting}" ToolTip="3000 mm → 3000, 12.5 m² → 12.5 in data rows"/>
 
                         <DockPanel Margin="0,12,0,0">
                             <Button DockPanel.Dock="Right" Style="{StaticResource PbButton}" Content="Browse…" Margin="6,0,0,0"

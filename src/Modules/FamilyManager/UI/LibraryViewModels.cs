@@ -290,6 +290,8 @@ public sealed partial class ImportRow : ObservableObject
     public ImportRow(LibraryFile file) => File = file;
     public string Library => File.Library;
     public string Folder => File.RelativeFolder;
+    /// <summary>Tree group: "Library / folder".</summary>
+    public string Group => File.RelativeFolder.Length == 0 ? File.Library : $"{File.Library} \\ {File.RelativeFolder}";
     public string Name => File.Name;
     public string Size => $"{File.Size / 1024.0:0} KB";
     public string Modified => File.Modified.ToString("yyyy-MM-dd HH:mm");
@@ -313,6 +315,8 @@ public sealed partial class LibraryImportViewModel : ObservableObject
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private bool _checkedOnly;
     [ObservableProperty] private string _policy = LoadPolicy.KeepExisting;
+    /// <summary>Show the library as a tree: groups per library  folder (collapsible).</summary>
+    [ObservableProperty] private bool _groupByFolder = true;
     [ObservableProperty] private string _status = "Press Refresh to read the libraries.";
     [ObservableProperty] private bool _isRunning;
 
@@ -325,11 +329,19 @@ public sealed partial class LibraryImportViewModel : ObservableObject
         RowsView.Filter = o => o is ImportRow r && (!CheckedOnly || r.IsChecked)
             && (LibraryFilter == "All libraries" || r.Library == LibraryFilter)
             && (Search.Length == 0 || r.Name.ContainsIgnoreCase(Search) || r.Folder.ContainsIgnoreCase(Search));
+        ApplyGrouping();
     }
 
     partial void OnSearchChanged(string value) => RowsView.Refresh();
     partial void OnLibraryFilterChanged(string value) => RowsView.Refresh();
     partial void OnCheckedOnlyChanged(bool value) => RowsView.Refresh();
+    partial void OnGroupByFolderChanged(bool value) => ApplyGrouping();
+
+    private void ApplyGrouping()
+    {
+        RowsView.GroupDescriptions.Clear();
+        if (GroupByFolder) RowsView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ImportRow.Group)));
+    }
 
     public int CheckedCount => Rows.Count(r => r.IsChecked);
 

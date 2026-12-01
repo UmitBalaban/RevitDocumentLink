@@ -175,6 +175,8 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _exportProtect = SettingsStore.Current.ExportProtect;
     /// <summary>Schedules tab only: export as Revit shows the schedule (read-only file).</summary>
     [ObservableProperty] private bool _keepScheduleFormatting;
+    /// <summary>With keep formatting: "3000 mm" becomes the number 3000.</summary>
+    [ObservableProperty] private bool _removeUnitSymbols;
     /// <summary>Also list and export elements of loaded links (Model, Annotation, Spatial tabs); their rows are read-only.</summary>
     [ObservableProperty] private bool _includeLinks;
     public bool CanIncludeLinks => Tab is SourceTab.Model or SourceTab.Annotation or SourceTab.Spatial;
@@ -740,6 +742,14 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    /// <summary>Schedules tab: makes the schedule the active view in Revit.</summary>
+    public async Task OpenScheduleAsync(CategoryRow row)
+    {
+        var id = row.Item.Id;
+        await Busy("Opening the schedule…", async () =>
+            await RevitTask.RunAsync(app => { if (app.ActiveUIDocument.Document.GetElement(id.ToElementId()) is Autodesk.Revit.DB.View v) app.ActiveUIDocument.RequestViewChange(v); }));
+    }
+
     [RelayCommand]
     private Task Isolate() => ViewToolAsync("Isolate");
 
@@ -903,7 +913,8 @@ public partial class MainViewModel : ObservableObject
         await Busy("Reading schedules…", async () =>
         {
             var tables = await RevitTask.RunAsync(app => ids.Select(id => ScheduleTables.Read(app.ActiveUIDocument.Document, id)).ToList());
-            await Task.Run(() => ScheduleExcel.Write(path, tables));
+            var removeUnits = RemoveUnitSymbols;
+            await Task.Run(() => ScheduleExcel.Write(path, tables, removeUnits: removeUnits));
             Log.Info($"Formatted schedule export: {tables.Count} schedules, {tables.Sum(t => t.Rows.Count)} rows -> {path}");
             Status = $"{tables.Count} schedules exported with formatting (read-only, can't be imported back).";
             if (ExportOpenFile) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });

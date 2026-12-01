@@ -155,7 +155,8 @@
                                     </DockPanel>
                                 </Border>
                                 <DataGrid x:Name="Grid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
-                                          SelectionChanged="Grid_SelectionChanged" FrozenColumnCount="3" MouseDoubleClick="Grid_MouseDoubleClick">
+                                          SelectionChanged="Grid_SelectionChanged" FrozenColumnCount="3" MouseDoubleClick="Grid_MouseDoubleClick"
+                                          PreviewMouseRightButtonUp="Grid_HeaderRightClick">
                                     <DataGrid.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Open sheet" Command="{Binding OpenSheetCommand}"/>
@@ -227,6 +228,7 @@
                                                     ToolTip="Reads the Views column back (views separated by ';'); stages the changes"/>
                                         </WrapPanel>
                                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="12,0,0,0">
+                                            <ComboBox Width="160" ItemsSource="{Binding SetNames}" SelectedItem="{Binding SetFilter}" Margin="0,0,8,0" ToolTip="Only sheets of this sheet set or Revit print set"/>
                                             <CheckBox Content="Empty sheets only" IsChecked="{Binding EmptyOnly}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                             <TextBox Style="{StaticResource PbSearch}" Tag="Search sheet or view" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" MinWidth="170"/>
                                         </StackPanel>

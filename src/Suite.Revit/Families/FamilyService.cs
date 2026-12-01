@@ -106,6 +106,14 @@ public static class FamilyService
     }
 
     /// <summary>Element ids of the instances of the given types (for "Element IDs to CSV" and selecting in Revit).</summary>
+    /// <summary>Instances of the given families (all their types).</summary>
+    public static List<Element> InstancesOfFamilies(Document doc, IReadOnlyCollection<long> familyIds)
+    {
+        var set = new HashSet<long>(familyIds);
+        return new FilteredElementCollector(doc).OfClass(typeof(FamilyInstance)).Cast<FamilyInstance>()
+            .Where(e => e.Symbol?.Family is { } f && set.Contains(f.Id.Id())).Cast<Element>().ToList();
+    }
+
     public static List<long> InstancesOf(Document doc, IReadOnlyCollection<long> typeIds)
     {
         var set = new HashSet<long>(typeIds);

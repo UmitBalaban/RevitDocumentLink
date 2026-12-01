@@ -162,6 +162,28 @@ public sealed partial class TransferViewModel : ObservableObject
         foreach (var r in rows) r.TargetName = rule.Apply(r.TargetName);
     }
 
+    /// <summary>Right-click on a family list: "select" or "isolate" the instances (source = selected source, targets = ticked ones).</summary>
+    [RelayCommand]
+    private async Task FamilyInstancesAsync(string? what)
+    {
+        var parts = (what ?? "").Split(':');
+        var ids = parts.Length > 1 && parts[1] == "source"
+            ? (Source is null ? new List<long>() : new List<long> { Source.Item.Id })
+            : Targets.Where(t => t.IsChecked).Select(t => t.Item.Id).ToList();
+        if (ids.Count == 0) { Status = "Pick the source family or tick destination families first."; return; }
+        var isolate = parts[0] == "isolate";
+        try
+        {
+            var n = await RevitTask.RunAsync(app =>
+            {
+                var elements = FamilyService.InstancesOfFamilies(app.ActiveUIDocument.Document, ids);
+                return isolate ? ViewTools.Isolate(app, elements) : ElementSource.SelectInRevit(app, elements);
+            });
+            Status = isolate ? $"{n} instances isolated in the active view." : $"{n} instances selected in Revit.";
+        }
+        catch (Exception ex) { Fail(isolate ? "Isolating failed" : "Selecting failed", ex); }
+    }
+
     [RelayCommand]
     private void RevertNames()
     {

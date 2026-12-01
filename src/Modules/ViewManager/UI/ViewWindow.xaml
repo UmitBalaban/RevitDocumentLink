@@ -230,6 +230,12 @@
                             </Border>
                             <DataGrid x:Name="TemplateGrid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
                                       SelectionChanged="TemplateGrid_SelectionChanged">
+                                <DataGrid.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Header="Edit in Revit (View Templates dialog)…" Command="{Binding EditInRevitCommand}"
+                                                  ToolTip="Opens Revit's View Templates dialog; the template name is copied so you can find it there"/>
+                                    </ContextMenu>
+                                </DataGrid.ContextMenu>
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
                                     <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="280"/>

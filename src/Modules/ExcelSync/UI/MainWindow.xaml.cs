@@ -407,6 +407,14 @@ public partial class MainWindow : Window
         menu.Items.Add(MenuItem("Show elements", () => _ = _vm.ViewToolAsync("Show", rows)));
         menu.Items.Add(MenuItem("Isolate in active view", () => _ = _vm.ViewToolAsync("Isolate", rows)));
         menu.Items.Add(MenuItem("Section box (3D view)", () => _ = _vm.ViewToolAsync("Section box", rows)));
+        if (_vm.Tab == SourceTab.Schedules)
+            menu.Items.Add(MenuItem("Open schedule", () => _ = _vm.OpenScheduleAsync(row), enabled: rows.Count == 1));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Check all shown", () => _vm.AllCategoriesChecked = true));
+        menu.Items.Add(MenuItem("Uncheck all shown", () => _vm.AllCategoriesChecked = false));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuItem("Order rows by instance", () => _vm.SortByType = false, isChecked: !_vm.SortByType, tooltip: "Export rows sorted by family, then element"));
+        menu.Items.Add(MenuItem("Order rows by type", () => _vm.SortByType = true, isChecked: _vm.SortByType, tooltip: "Export rows grouped by type"));
         menu.IsOpen = true;
         e.Handled = true;
     }
