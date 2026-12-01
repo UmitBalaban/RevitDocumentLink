@@ -17,6 +17,8 @@ public partial class SheetCopyDialog : Window
 
     private static readonly LabeledId SameAsSource = new("", "<Same as the source sheet>");
     private static SheetCopyOptions _last = new();
+    /// <summary>Options the dialog starts with (last used; profiles set them).</summary>
+    public static SheetCopyOptions LastOptions { get => _last; set => _last = value; }
     private readonly Mode _mode;
     private readonly IReadOnlyList<SheetInfo> _sheets;
     private SheetCopyRequest? _result;

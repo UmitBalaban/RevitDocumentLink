@@ -201,6 +201,28 @@ public sealed partial class ViewsViewModel : ObservableObject
         finally { IsBusy = false; }
     }
 
+    /// <summary>Views tab part of the window profile: name recipe and the filters.</summary>
+    public void CaptureProfile(ModuleProfile p)
+    {
+        if (_lastRecipe is not null) p.Recipes["Views.Name"] = _lastRecipe;
+        p.Lists["Views.Types"] = Types.Where(t => t.IsChecked).Select(t => t.Label).ToList();
+        p.Values["Views.OnSheet"] = OnSheet;
+        p.Values["Views.Set"] = SetFilter;
+    }
+
+    public void ApplyProfile(ModuleProfile p)
+    {
+        _lastRecipe = p.Recipe("Views.Name") ?? _lastRecipe;
+        if (p.Lists.ContainsKey("Views.Types"))
+        {
+            var types = p.List("Views.Types").ToHashSet();
+            foreach (var t in Types) t.IsChecked = types.Contains(t.Label);
+        }
+        if (OnSheetChoices.Contains(p.Get("Views.OnSheet"))) OnSheet = p.Get("Views.OnSheet");
+        if (SetNames.Contains(p.Get("Views.Set"))) SetFilter = p.Get("Views.Set");
+        Status = $"Profile '{p.Name}' loaded.";
+    }
+
     private IReadOnlyList<LabeledId> TemplatesFor(string viewType) =>
         Lookups.Templates.Where(t => t.Id == "-1" || t.Extra == viewType).ToList();
 

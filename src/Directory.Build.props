@@ -10,7 +10,7 @@
     <BaseIntermediateOutputPath>obj\R$(RevitVersion)\</BaseIntermediateOutputPath>
     <TargetFramework Condition="'$(RevitVersion)' == '2023' Or '$(RevitVersion)' == '2024'">net48</TargetFramework>
     <TargetFramework Condition="'$(TargetFramework)' == ''">net8.0-windows</TargetFramework>
-    <Version>0.21.1</Version>
+    <Version>0.22.0</Version>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>

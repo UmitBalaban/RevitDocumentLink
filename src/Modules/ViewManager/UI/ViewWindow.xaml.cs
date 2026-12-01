@@ -18,11 +18,14 @@ public partial class ViewWindow : Window
         TitleText.Text = $"Views · {AddinInfo.Version}";
         _vm.Owner = () => this;
         DataContext = _vm;
+        Profiles.Attach("Views", () => { var p = new ModuleProfile(); _vm.CaptureProfile(p); return p; }, p => _vm.ApplyProfile(p));
         Loaded += async (_, _) =>
         {
+            if (!RevitTask.IsReady) return;
             await _vm.LoadAsync();
             await _vm.Templates.LoadAsync();
             await _vm.Ranges.LoadAsync();
+            Profiles.LoadLast();
         };
         // The bottom Apply bar belongs to the Views tab; the template tabs have their own.
         Tabs.SelectionChanged += (_, e) =>

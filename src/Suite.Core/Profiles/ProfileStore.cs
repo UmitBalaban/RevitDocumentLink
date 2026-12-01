@@ -22,6 +22,18 @@ public static class ProfileStore
     public static string Folder { get; set; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DocumentLink", "Profiles");
 
+    /// <summary>Name rules shared by all profile stores (empty, length, characters Windows and Revit refuse); null = fine.</summary>
+    public static string? CheckName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "Profile name can't be empty.";
+        if (name != name.Trim()) return "Profile name can't start or end with a space.";
+        if (name.Length > MaxNameLength) return $"Profile name can't be longer than {MaxNameLength} characters.";
+        if (name.IndexOfAny(Forbidden) >= 0 || name.Any(char.IsControl))
+            return "Profile name can't contain \\ / : * ? \" < > | { } [ ] ; ` ~";
+        if (name.EndsWith(".")) return "Profile name can't end with a dot.";
+        return null;
+    }
+
     /// <param name="except">Name that may be reused (the profile being renamed).</param>
     public static string? Validate(string name, bool mustBeNew, string? except = null)
     {

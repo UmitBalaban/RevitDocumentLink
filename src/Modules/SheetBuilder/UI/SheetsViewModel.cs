@@ -495,13 +495,38 @@ public sealed partial class SheetsViewModel : ObservableObject
     private async Task ChooseColumnsAsync()
     {
         var chosen = CheckListDialog.Ask(Owner?.Invoke(), "Parameter columns", Lookups.Parameters, _columns);
-        if (chosen is null || chosen.SequenceEqual(_columns)) return;
-        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the sheets; {PendingCount} staged changes are lost. Continue?", "DocumentLink",
+        if (chosen is not null) await SetColumnsAsync(chosen);
+    }
+
+    /// <summary>Shows these parameter columns (reloads the rows; asks first when staged changes would be lost).</summary>
+    public async Task SetColumnsAsync(IReadOnlyList<string> columns)
+    {
+        if (columns.SequenceEqual(_columns)) return;
+        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the {(IsPlaceholders ? "placeholders" : "sheets")}; {PendingCount} staged changes are lost. Continue?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
-        _columns = chosen;
+        _columns = columns.ToList();
         RememberedColumns[IsPlaceholders ? 1 : 0].Clear();
-        RememberedColumns[IsPlaceholders ? 1 : 0].AddRange(chosen);
+        RememberedColumns[IsPlaceholders ? 1 : 0].AddRange(_columns);
         await LoadAsync();
+    }
+
+    /// <summary>Profile keys of this table (prefix "Sheets." / "Placeholders.").</summary>
+    private string P => IsPlaceholders ? "Placeholders." : "Sheets.";
+
+    public void CaptureProfile(ModuleProfile p)
+    {
+        p.Lists[P + "Columns"] = _columns.ToList();
+        if (_lastNumberRecipe is not null) p.Recipes[P + "Number"] = _lastNumberRecipe;
+        if (_lastNameRecipe is not null) p.Recipes[P + "Name"] = _lastNameRecipe;
+        p.Values[P + "NameLocked"] = NameLocked.ToString();
+    }
+
+    public async Task ApplyProfileAsync(ModuleProfile p)
+    {
+        _lastNumberRecipe = p.Recipe(P + "Number") ?? _lastNumberRecipe;
+        _lastNameRecipe = p.Recipe(P + "Name") ?? _lastNameRecipe;
+        NameLocked = p.GetBool(P + "NameLocked", NameLocked);
+        if (p.Lists.ContainsKey(P + "Columns")) await SetColumnsAsync(p.List(P + "Columns").Where(c => Lookups.Parameters.Count == 0 || Lookups.Parameters.Contains(c)).ToList());
     }
 
     [RelayCommand]

@@ -45,8 +45,10 @@ public partial class SheetWindow : Window
             await _vm.SheetViews.LoadAsync();
             await _vm.Revisions.LoadAsync();
             await _placeholders.LoadAsync();
-        };
+            Profiles.LoadLast();
+        }
         _vm.Revisions.RevisionsChanged += BuildRevisionColumns;
+        Profiles.Attach("Sheets", CaptureProfile, async p => await ApplyProfileAsync(p));
         // The sheet table and the bottom Apply bar serve the Sheets and the Placeholders tab; the other tabs have their own.
         Tabs.SelectionChanged += (_, e) =>
         {
@@ -56,6 +58,36 @@ public partial class SheetWindow : Window
             if (index is 0 or 3) Show(index == 3 ? _placeholders : _vm, index == 3 ? PlaceholdersTab : (TabItem)Tabs.Items[0]);
         };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
+    }
+
+    private ModuleProfile CaptureProfile()
+    {
+        var p = new ModuleProfile();
+        _vm.CaptureProfile(p);
+        _placeholders.CaptureProfile(p);
+        var o = SheetCopyDialog.LastOptions;
+        p.Values["Copy.Views"] = o.Views;
+        p.Values["Copy.KeepLegends"] = o.KeepLegends.ToString();
+        p.Values["Copy.KeepSchedules"] = o.KeepSchedules.ToString();
+        p.Values["Copy.TitleBlockValues"] = o.CopyTitleBlockValues.ToString();
+        p.Values["Copy.Revisions"] = o.CopyRevisions.ToString();
+        p.Values["ViewsOnSheets.DuplicateIfPlaced"] = _vm.SheetViews.DuplicateIfPlaced.ToString();
+        return p;
+    }
+
+    private async Task ApplyProfileAsync(ModuleProfile p)
+    {
+        var o = SheetCopyDialog.LastOptions;
+        SheetCopyDialog.LastOptions = new Core.Models.SheetCopyOptions
+        {
+            Views = p.Get("Copy.Views", o.Views), KeepLegends = p.GetBool("Copy.KeepLegends", o.KeepLegends),
+            KeepSchedules = p.GetBool("Copy.KeepSchedules", o.KeepSchedules), CopyTitleBlockValues = p.GetBool("Copy.TitleBlockValues", o.CopyTitleBlockValues),
+            CopyRevisions = p.GetBool("Copy.Revisions", o.CopyRevisions),
+        };
+        _vm.SheetViews.DuplicateIfPlaced = p.GetBool("ViewsOnSheets.DuplicateIfPlaced", _vm.SheetViews.DuplicateIfPlaced);
+        await _vm.ApplyProfileAsync(p);
+        await _placeholders.ApplyProfileAsync(p);
+        _vm.Status = $"Profile '{p.Name}' loaded.";
     }
 
     /// <summary>Moves the shared sheet table into <paramref name="tab"/> and binds it (and the bottom bar) to <paramref name="model"/>.</summary>

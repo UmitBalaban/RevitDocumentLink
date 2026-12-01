@@ -28,6 +28,8 @@ public sealed class UiSettings
     public bool ExportProtect { get; set; }
     public bool ExportSingleSheet { get; set; }
     public List<RecentFile> RecentFiles { get; set; } = new();
+    /// <summary>Last profile per module window (module → profile name), loaded when the window opens.</summary>
+    public Dictionary<string, string> LastProfile { get; set; } = new();
 }
 
 /// <summary>Loads and saves %AppData%\DocumentLink\settings.json. A broken file falls back to defaults.</summary>

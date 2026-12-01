@@ -67,6 +67,7 @@ public class SheetUiTests
         Assert.That(w.Width, Is.EqualTo(Math.Max(w.MinWidth, Math.Round(work.Width * DocumentLink.UI.WindowFit.Share))).Within(1), "width fits the screen");
         Assert.That(w.Height, Is.LessThanOrEqualTo(work.Height + 1), "height fits the screen");
         Assert.That(w.Left, Is.GreaterThanOrEqualTo(work.Left - 1), "on screen");
+        Assert.That(((System.Windows.Controls.Panel)w.FindName("Profiles")).Children, Has.Count.EqualTo(6), "profile bar: picker + save, save as, import, export, delete");
         // Placeholders tab: the shared sheet table moves there, title block / views / revisions columns hide.
         ((System.Windows.Controls.TabControl)w.FindName("Tabs")).SelectedIndex = 3;
         var content = (System.Windows.FrameworkElement)w.FindName("SheetsContent");
