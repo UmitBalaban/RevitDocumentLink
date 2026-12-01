@@ -83,7 +83,8 @@ public class RevisionTests
             }
             Assert.That(RevisionService.PerSheet(doc), Is.True);
             var list = RevisionService.ReadRevisions(doc).ToList();
-            list.Add(new RevisionInfo { Id = -1, Description = "DL per sheet" });
+            // A revision without a numbering sequence has no number on the sheet, so give it the first sequence.
+            list.Add(new RevisionInfo { Id = -1, Description = "DL per sheet", Numbering = RevisionService.Numberings(doc).Skip(1).First().Id });
             Assert.That(Errors(RevisionService.ApplyRevisions(doc, new RevisionEdit { Revisions = list })), Is.Empty);
             var revs = RevisionService.ReadRevisions(doc);
             Assert.That(revs.All(r => r.Number == "per sheet"), Is.True);
