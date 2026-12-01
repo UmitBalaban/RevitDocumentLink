@@ -201,6 +201,117 @@ public sealed partial class ViewsViewModel : ObservableObject
         finally { IsBusy = false; }
     }
 
+    // ---------- Excel (comparison 2026-12-01: ViewManager Views import/export) ----------
+
+    public const string ExcelSheet = "Views";
+    private const string HId = "Element Id", HName = "Name", HType = "View Type", HLevel = "Level", HSheet = "Sheet", HTemplate = "View Template",
+        HScope = "Scope Box", HDetail = "Detail Level", HScale = "Scale", HPhase = "Phase", HPhaseFilter = "Phase Filter", HDiscipline = "Discipline", HTitle = "Title on Sheet";
+
+    private static string LabelOf(IReadOnlyList<LabeledId> list, string? id) => list.FirstOrDefault(x => x.Id == id)?.Label ?? "";
+
+    /// <summary>Columns and rows of the Views workbook (shown rows; staged values).</summary>
+    public (List<Core.Excel.GridColumn> Columns, List<string[]> Rows) ExcelTable()
+    {
+        var l = Lookups;
+        var cols = new List<Core.Excel.GridColumn>
+        {
+            new(HId, ReadOnly: true, Width: 11), new(HName, Width: 36), new(HType, ReadOnly: true, Width: 15), new(HLevel, ReadOnly: true, Width: 14),
+            new(HSheet, ReadOnly: true, Width: 12), new(HTemplate, l.Templates.Select(t => t.Label).Distinct().ToList(), Width: 28),
+            new(HScope, l.ScopeBoxes.Select(t => t.Label).ToList()), new(HDetail, l.DetailLevels.Select(t => t.Label).ToList(), Width: 12),
+            new(HScale, Width: 9), new(HPhase, l.Phases.Select(t => t.Label).ToList()), new(HPhaseFilter, l.PhaseFilters.Select(t => t.Label).ToList()),
+            new(HDiscipline, l.Disciplines.Select(t => t.Label).ToList(), Width: 14), new(HTitle, Width: 24),
+        };
+        var rows = RowsView.Cast<ViewRow>().Where(r => !r.IsCopy && r.State != RowState.ToDelete).Select(r => new[]
+        {
+            r.Info.Id.ToString(), r.Name ?? "", r.ViewType, r.Level, r.Sheet, LabelOf(r.TemplateChoices, r.Template),
+            r.CanScopeBox ? LabelOf(l.ScopeBoxes, r.ScopeBox) : "", r.CanDetailLevel ? LabelOf(l.DetailLevels, r.DetailLevel) : "", r.CanScale ? r.Scale ?? "" : "",
+            r.CanPhase ? LabelOf(l.Phases, r.Phase) : "", r.CanPhaseFilter ? LabelOf(l.PhaseFilters, r.PhaseFilter) : "",
+            r.CanDiscipline ? LabelOf(l.Disciplines, r.Discipline) : "", r.CanTitle ? r.TitleOnSheet ?? "" : "",
+        }).ToList();
+        return (cols, rows);
+    }
+
+    /// <summary>
+    /// Stages the workbook rows onto the views (by Element Id). Labels are matched to the model's names; a value for a
+    /// property the view doesn't have or its template controls is skipped with a warning. Returns the report rows.
+    /// </summary>
+    public List<ReportRow> ImportExcelRows(IEnumerable<Dictionary<string, string>> rows)
+    {
+        var report = new List<ReportRow>();
+        var l = Lookups;
+        int changed = 0, read = 0;
+        foreach (var x in rows)
+        {
+            read++;
+            string Get(string h) => x.TryGetValue(h, out var v) ? v : "";
+            if (!long.TryParse(Get(HId), out var id)) { report.Add(new ReportRow(Get(HName), "import", ReportResult.Error, "no Element Id – views can't be created from Excel; row skipped")); continue; }
+            var r = Rows.FirstOrDefault(v => !v.IsCopy && v.Info.Id == id);
+            if (r is null) { report.Add(new ReportRow(Get(HName), "import", ReportResult.Error, $"no view with Element Id {id} – row skipped")); continue; }
+            var before = r.IsModified;
+            var name = Get(HName);
+            if (name.Length > 0) r.Name = name;
+
+            void Pick(string header, IReadOnlyList<LabeledId> list, bool can, string? current, Action<string> set)
+            {
+                if (!x.TryGetValue(header, out var label)) return;
+                if (label == LabelOf(list, current) || label.Length == 0 && !can) return;
+                if (!can) { report.Add(new ReportRow(r.Name ?? "", header, ReportResult.Warning, "not available for this view or controlled by its template – skipped")); return; }
+                var hit = list.FirstOrDefault(i => i.Label.Equals(label, StringComparison.OrdinalIgnoreCase));
+                if (hit is null) report.Add(new ReportRow(r.Name ?? "", header, ReportResult.Warning, $"'{label}' is not in the model (or not for this view type) – skipped"));
+                else set(hit.Id);
+            }
+            Pick(HTemplate, r.TemplateChoices, true, r.Template, v => r.Template = v);
+            Pick(HScope, l.ScopeBoxes, r.CanScopeBox, r.ScopeBox, v => r.ScopeBox = v);
+            Pick(HDetail, l.DetailLevels, r.CanDetailLevel, r.DetailLevel, v => r.DetailLevel = v);
+            Pick(HPhase, l.Phases, r.CanPhase, r.Phase, v => r.Phase = v);
+            Pick(HPhaseFilter, l.PhaseFilters, r.CanPhaseFilter, r.PhaseFilter, v => r.PhaseFilter = v);
+            Pick(HDiscipline, l.Disciplines, r.CanDiscipline, r.Discipline, v => r.Discipline = v);
+            if (x.TryGetValue(HScale, out var scale) && scale.Replace("1:", "").Trim() is var s && s != (r.Scale ?? ""))
+            {
+                if (!r.CanScale) { if (s.Length > 0) report.Add(new ReportRow(r.Name ?? "", HScale, ReportResult.Warning, "not available or controlled by the template – skipped")); }
+                else if (int.TryParse(s, out var n) && n > 0) r.Scale = n.ToString();
+                else report.Add(new ReportRow(r.Name ?? "", HScale, ReportResult.Warning, $"'{scale}' is not a scale – skipped"));
+            }
+            if (x.TryGetValue(HTitle, out var title) && title != (r.TitleOnSheet ?? ""))
+            {
+                if (r.CanTitle) r.TitleOnSheet = title;
+                else if (title.Length > 0) report.Add(new ReportRow(r.Name ?? "", HTitle, ReportResult.Warning, "not available or controlled by the template – skipped"));
+            }
+            if (r.IsModified && !before) changed++;
+        }
+        Revalidate();
+        report.Add(new ReportRow("Import", "staged", ReportResult.Ok, $"{read} rows read, {changed} views changed – check the table, then Apply"));
+        return report;
+    }
+
+    [RelayCommand]
+    private void ExportExcel()
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "Views.xlsx" };
+        if (dlg.ShowDialog(Owner?.Invoke()) != true) return;
+        try
+        {
+            var (cols, rows) = ExcelTable();
+            Core.Excel.GridExcel.Write(dlg.FileName, ExcelSheet, cols, rows);
+            Status = $"Exported {rows.Count} views to {System.IO.Path.GetFileName(dlg.FileName)}. Edit the white columns (dropdowns), then Import.";
+        }
+        catch (Exception ex) { Fail("Export failed", ex); }
+    }
+
+    [RelayCommand]
+    private void ImportExcel()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx" };
+        if (dlg.ShowDialog(Owner?.Invoke()) != true) return;
+        try
+        {
+            var report = ImportExcelRows(Core.Excel.GridExcel.Read(dlg.FileName, ExcelSheet));
+            ReportWindow.Open(Owner?.Invoke(), "Views – Excel import", report);
+            Status = report.Last().Message;
+        }
+        catch (Exception ex) { Fail("Import failed", ex); }
+    }
+
     /// <summary>Views tab part of the window profile: name recipe and the filters.</summary>
     public void CaptureProfile(ModuleProfile p)
     {

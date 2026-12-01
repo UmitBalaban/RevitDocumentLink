@@ -122,7 +122,7 @@
                             <DockPanel>
                                 <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
                                     <DockPanel>
-                                        <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                        <WrapPanel DockPanel.Dock="Left" Orientation="Horizontal">
                                             <ComboBox x:Name="DuplicateBox" ItemsSource="{Binding DuplicateChoices}" SelectedIndex="0" Width="170"/>
                                             <Button Style="{StaticResource PbButton}" Content="Duplicate" Command="{Binding DuplicateCommand}"
                                                     CommandParameter="{Binding SelectedItem, ElementName=DuplicateBox}" Margin="4,0,8,0"/>
@@ -134,9 +134,12 @@
                                             <ComboBox Width="170" ItemsSource="{Binding Lookups.Templates}" SelectedValuePath="Id" DisplayMemberPath="Label"
                                                       SelectedValue="{Binding BatchTemplate}" ToolTip="Template to set on the selected views (&lt;None&gt; removes it)"/>
                                             <Button Style="{StaticResource PbButton}" Content="Set template" Command="{Binding SetTemplateCommand}" Margin="4,0,8,0"/>
-                                            <Button Style="{StaticResource PbGhost}" Content="Open" Command="{Binding OpenViewCommand}" ToolTip="Open the selected view in Revit"/>
-                                        </StackPanel>
-                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search name, level, sheet" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Open" Command="{Binding OpenViewCommand}" ToolTip="Open the selected view in Revit" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Export Excel…" Command="{Binding ExportExcelCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Shown views with name, template, scope box, detail level, scale, phase … (dropdowns); grey columns are read-only"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Import Excel…" Command="{Binding ImportExcelCommand}" ToolTip="Stages the changes from the workbook; nothing changes until Apply"/>
+                                        </WrapPanel>
+                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search name, level, sheet" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Margin="12,0,0,0" VerticalAlignment="Top" MinWidth="160"/>
                                     </DockPanel>
                                 </Border>
                                 <DataGrid x:Name="Grid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
