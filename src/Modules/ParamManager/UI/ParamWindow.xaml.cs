@@ -41,6 +41,54 @@ public partial class ParamWindow : Window
         };
     }
 
+    // ---------- Drag categories from one parameter onto others (Ctrl = replace) ----------
+
+    private const string DragFormat = "DocumentLink.Categories";
+    private Point? _dragStart;
+    private ParamRow? _dragRow;
+
+    private static T? Up<T>(object source) where T : DependencyObject
+    {
+        var d = source as DependencyObject;
+        while (d is not null and not T) d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d);
+        return d as T;
+    }
+
+    private void Grid_DragStart(object sender, MouseButtonEventArgs e)
+    {
+        _dragStart = null;
+        if (e.OriginalSource is FrameworkElement { Tag: "DragCategories", DataContext: ParamRow row })
+        {
+            _dragStart = e.GetPosition(Grid);
+            _dragRow = row;
+        }
+    }
+
+    private void Grid_DragMove(object sender, MouseEventArgs e)
+    {
+        if (_dragStart is not { } start || _dragRow is null || e.LeftButton != MouseButtonState.Pressed) return;
+        var p = e.GetPosition(Grid);
+        if (Math.Abs(p.X - start.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(p.Y - start.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+        _dragStart = null;
+        if (_dragRow.Categories.Count == 0) return;
+        DragDrop.DoDragDrop(Grid, new DataObject(DragFormat, _dragRow.Categories.ToList()), DragDropEffects.Copy);
+    }
+
+    private void Grid_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DragFormat) && Up<DataGridRow>(e.OriginalSource) is not null ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    /// <summary>Drop on a row: that row (or all selected rows when it is one of them) gets the categories; Ctrl replaces.</summary>
+    private void Grid_Drop(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetData(DragFormat) is not List<string> cats || Up<DataGridRow>(e.OriginalSource)?.Item is not ParamRow target) return;
+        var rows = Grid.SelectedItems.Contains(target) ? Grid.SelectedItems.OfType<ParamRow>().Where(r => r != _dragRow).ToList() : new List<ParamRow> { target };
+        _vm.GiveCategories(cats, rows, (e.KeyStates & DragDropKeyStates.ControlKey) != 0);
+        e.Handled = true;
+    }
+
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
         _vm.SetSelection(Grid.SelectedItems.OfType<ParamRow>());
 

@@ -145,6 +145,9 @@
                                             <Button Style="{StaticResource PbButton}" Content="Set title block" Command="{Binding SetTitleBlockCommand}" Margin="4,0,12,0" Visibility="{Binding IsSheets, Converter={StaticResource BoolToVis}}"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Columns…" Command="{Binding ChooseColumnsCommand}" Margin="0,0,4,0"
                                                     ToolTip="Add sheet parameters as columns"/>
+                                            <TextBlock Text="Columns from schedule" VerticalAlignment="Center" Margin="4,0,4,0" Style="{StaticResource Muted}"/>
+                                            <ComboBox Width="150" ItemsSource="{Binding SheetScheduleNames}" SelectedItem="{Binding ScheduleForColumns}" Margin="0,0,8,0"
+                                                      ToolTip="Columns from a sheet list schedule: its fields become the parameter columns"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Export Excel…" Command="{Binding ExportExcelCommand}" Margin="0,0,4,0"
                                                     ToolTip="Shown rows with number, name, title block and parameter columns; rows without Element Id become new ones on import"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Import Excel…" Command="{Binding ImportExcelCommand}" Margin="0,0,4,0"/>

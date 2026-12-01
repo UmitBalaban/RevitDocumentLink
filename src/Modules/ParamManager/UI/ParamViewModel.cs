@@ -63,6 +63,10 @@ public sealed class ParamRow : StagedRow
     public string CategoriesText => CategoryCount == 0 ? "" : $"({CategoryCount}) {string.Join(", ", CategoryNames)}";
     public string? CategoriesTooltip => CategoryCount == 0 ? null : string.Join(Environment.NewLine, CategoryNames);
 
+    /// <summary>Adds the categories, or replaces the row's categories with them.</summary>
+    public void SetCategories(IEnumerable<string> bics, bool replace) =>
+        CategoriesKey = Key(replace ? bics : Categories.Concat(bics));
+
     public void SetCategory(string bic, bool on)
     {
         var set = new HashSet<string>(Categories);
@@ -273,6 +277,33 @@ public sealed partial class ParamViewModel : ObservableObject
             _ => $"Categories of {_selected.Count} parameters (ticks apply to all)",
         };
         RefreshChecks();
+    }
+
+    private List<string> _copiedCategories = new();
+    public bool HasCopiedCategories => _copiedCategories.Count > 0;
+
+    /// <summary>Copies the categories of the first selected parameter.</summary>
+    [RelayCommand]
+    private void CopyCategories()
+    {
+        if (_selected.FirstOrDefault() is not { } r) return;
+        _copiedCategories = r.Categories.ToList();
+        OnPropertyChanged(nameof(HasCopiedCategories));
+        Status = $"{_copiedCategories.Count} categories of '{r.Name}' copied – select parameters, then Paste categories.";
+    }
+
+    /// <summary>"add" or "replace" the copied categories on the selected parameters.</summary>
+    [RelayCommand]
+    private void PasteCategories(string? mode) => GiveCategories(_copiedCategories, _selected, mode == "replace");
+
+    /// <summary>Drag and drop: the categories of <paramref name="from"/> go to <paramref name="to"/> (added, or replacing with Ctrl).</summary>
+    public void GiveCategories(IReadOnlyCollection<string> cats, IEnumerable<ParamRow> to, bool replace)
+    {
+        var rows = to.ToList();
+        if (cats.Count == 0 || rows.Count == 0) return;
+        foreach (var r in rows) r.SetCategories(cats, replace);
+        RefreshChecks();
+        Status = $"{cats.Count} categories {(replace ? "set on" : "added to")} {rows.Count} parameters.";
     }
 
     private void RefreshChecks()

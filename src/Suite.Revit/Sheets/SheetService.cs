@@ -36,7 +36,15 @@ public static class SheetService
         foreach (var sheet in new FilteredElementCollector(doc).OfClass(typeof(ViewSheet)).Cast<ViewSheet>().Take(50))
             foreach (Parameter p in sheet.Parameters)
                 if (!(p.Definition is InternalDefinition d && Fixed.Contains(d.BuiltInParameter))) names.Add(p.Definition.Name);
-        return new SheetLookups { TitleBlocks = tbs, PrintSets = prints, Parameters = names.ToList() };
+        var schedules = new Dictionary<string, List<string>>();
+        foreach (var vs in new FilteredElementCollector(doc).OfClass(typeof(ViewSchedule)).Cast<ViewSchedule>())
+        {
+            if (vs.IsTemplate || vs.Definition.CategoryId != new ElementId(BuiltInCategory.OST_Sheets)) continue;
+            var def = vs.Definition;
+            schedules[vs.Name] = Enumerable.Range(0, def.GetFieldCount()).Select(def.GetField)
+                .Where(f => !f.IsHidden && f.FieldType == ScheduleFieldType.Instance).Select(f => f.GetName()).ToList();
+        }
+        return new SheetLookups { TitleBlocks = tbs, PrintSets = prints, Parameters = names.ToList(), SheetSchedules = schedules };
     }
 
     /// <summary>All sheets and placeholders with the given extra parameter columns.</summary>

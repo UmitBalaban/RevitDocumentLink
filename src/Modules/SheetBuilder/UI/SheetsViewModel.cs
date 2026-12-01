@@ -143,6 +143,19 @@ public sealed partial class SheetsViewModel : ObservableObject
     public ObservableCollection<string> SetNames { get; } = new() { AnySet };
 
     [ObservableProperty] private SheetLookups _lookups = new();
+    public IEnumerable<string> SheetScheduleNames => Lookups.SheetSchedules.Keys.OrderBy(k => k, StringComparer.CurrentCultureIgnoreCase);
+    partial void OnLookupsChanged(SheetLookups value) => OnPropertyChanged(nameof(SheetScheduleNames));
+    /// <summary>Picking a sheet list schedule sets the parameter columns to its fields (then the picker resets).</summary>
+    [ObservableProperty] private string? _scheduleForColumns;
+    partial void OnScheduleForColumnsChanged(string? value)
+    {
+        if (value is null || !Lookups.SheetSchedules.TryGetValue(value, out var fields)) return;
+        var cols = fields.Where(Lookups.Parameters.Contains).Distinct().ToList();
+        var skipped = fields.Count - cols.Count;
+        _ = SetColumnsAsync(cols).ContinueWith(_ => { }, TaskScheduler.FromCurrentSynchronizationContext());
+        Status = $"Columns from '{value}': {cols.Count} parameters" + (skipped > 0 ? $" ({skipped} fields are number, name or not sheet parameters)" : "") + ".";
+        ScheduleForColumns = null;
+    }
     [ObservableProperty] private string _search = "";
     [ObservableProperty] private string _setFilter = AnySet;
     [ObservableProperty] private string _status = "";

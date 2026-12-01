@@ -490,6 +490,10 @@
                                     ToolTip="Refresh categories (e.g. after changing the active view or the selection in Revit)"/>
                             <CheckBox Content="Include linked files" Margin="16,0,0,0" IsChecked="{Binding IncludeLinks}" IsEnabled="{Binding CanIncludeLinks}" ToolTipService.ShowOnDisabled="True"
                                       ToolTip="Also list and export elements of loaded links (Model, Annotation, Spatial). Their rows are red and read-only; import skips them."/>
+                            <CheckBox Content="Inside section box" Margin="16,0,0,0" IsChecked="{Binding UseSectionBox}" IsEnabled="{Binding CanUseSectionBox}" ToolTipService.ShowOnDisabled="True"
+                                      ToolTip="Model and Elements tabs: only elements meeting the section box of the active 3D view, grown by the offset (mm, may be negative)"/>
+                            <TextBox Width="48" Margin="6,0,0,0" Text="{Binding SectionBoxOffset, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding UseSectionBox}" ToolTip="Offset in mm" VerticalContentAlignment="Center"/>
+                            <TextBlock Text="mm" Margin="3,0,0,0" VerticalAlignment="Center" Style="{StaticResource Muted}"/>
                             <CheckBox Content="Export by type" Margin="14,0,0,0" IsChecked="{Binding ExportByType}" IsEnabled="{Binding CanExportByType}"
                                       ToolTip="One row per element type (the types of the chosen elements) with type parameters only; edits go to the types. Not for rooms / spaces (no types)."/>
                         </StackPanel>

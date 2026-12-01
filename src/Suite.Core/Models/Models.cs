@@ -165,6 +165,8 @@ public sealed class ExportRequest
     public bool ByType { get; init; }
     /// <summary>Also collect elements of loaded Revit links (Model, Annotation, Spatial tabs); their rows are read-only.</summary>
     public bool IncludeLinks { get; init; }
+    /// <summary>Model / Elements tabs: only elements meeting the active 3D view's section box grown by this many mm; null = off.</summary>
+    public double? SectionBoxOffsetMm { get; init; }
 }
 
 /// <summary>Rows of linked-model elements carry "LINK:&lt;link&gt;|&lt;UniqueId&gt;" so import can refuse them (01 cl. 6.3).</summary>

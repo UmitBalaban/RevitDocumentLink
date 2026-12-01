@@ -12,10 +12,10 @@ public static partial class ElementSource
     /// Elements tab: every element type that has instances in scope, as "Family: Type", grouped by category.
     /// Id = type id, Count = instances in scope.
     /// </summary>
-    public static List<CategoryItem> ListTypes(UIApplication app, ElementScope scope)
+    public static List<CategoryItem> ListTypes(UIApplication app, ElementScope scope, double? boxOffsetMm = null)
     {
         var uidoc = app.ActiveUIDocument;
-        return ListTypes(uidoc.Document, Scoped(uidoc, scope));
+        return ListTypes(uidoc.Document, Scoped(uidoc, scope, boxOffsetMm));
     }
 
     /// <summary>Testable core of <see cref="ListTypes(UIApplication, ElementScope)"/>: types of the given non-type elements.</summary>

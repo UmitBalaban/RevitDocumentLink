@@ -179,6 +179,13 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _removeUnitSymbols;
     /// <summary>Also list and export elements of loaded links (Model, Annotation, Spatial tabs); their rows are read-only.</summary>
     [ObservableProperty] private bool _includeLinks;
+    /// <summary>Model / Elements: only elements inside the active 3D view's section box (+ offset mm).</summary>
+    [ObservableProperty] private bool _useSectionBox;
+    [ObservableProperty] private double _sectionBoxOffset;
+    public bool CanUseSectionBox => Tab is SourceTab.Model or SourceTab.Elements;
+    partial void OnUseSectionBoxChanged(bool value) { if (!_quietProfileChange) _ = LoadCategoriesAsync(); }
+    partial void OnSectionBoxOffsetChanged(double value) { if (UseSectionBox && !_quietProfileChange) _ = LoadCategoriesAsync(); }
+    private double? BoxOffset => UseSectionBox && CanUseSectionBox ? SectionBoxOffset : null;
     public bool CanIncludeLinks => Tab is SourceTab.Model or SourceTab.Annotation or SourceTab.Spatial;
     partial void OnIncludeLinksChanged(bool value) { if (!_quietProfileChange) _ = LoadCategoriesAsync(); }
     public bool IsSchedulesTab => Tab == SourceTab.Schedules;
@@ -283,6 +290,7 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(CanExportByType));
         OnPropertyChanged(nameof(IsSchedulesTab));
         OnPropertyChanged(nameof(CanIncludeLinks));
+        OnPropertyChanged(nameof(CanUseSectionBox));
         var state = State(value);
         _selectedSet = new HashSet<ParamRow>(state.Selected);
         Selected.Clear();
@@ -374,12 +382,13 @@ public partial class MainViewModel : ObservableObject
             var tab = Tab;
             var scope = Scope;
             var links = IncludeLinks && CanIncludeLinks;
+            var box = BoxOffset;
             var items = await RevitTask.RunAsync(app => tab switch
             {
-                SourceTab.Elements => ElementSource.ListTypes(app, scope),
+                SourceTab.Elements => ElementSource.ListTypes(app, scope, box),
                 SourceTab.Schedules => ElementSource.ListSchedules(app, scope),
                 SourceTab.Spatial => ElementSource.ListSpatial(app, scope, links),
-                SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope, links),
+                SourceTab.Model => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Model, scope, links, box),
                 _ => ElementSource.ListCategories(app, Autodesk.Revit.DB.CategoryType.Annotation, scope, links),
             });
             if (tab != Tab) return; // the user switched tabs meanwhile; that tab loads its own list
@@ -1360,6 +1369,7 @@ public partial class MainViewModel : ObservableObject
         ByType = ExportByType && CanExportByType,
         SingleSheet = SingleSheet,
         IncludeLinks = IncludeLinks && CanIncludeLinks,
+        SectionBoxOffsetMm = BoxOffset,
     };
 
     private void UpdateStatus()

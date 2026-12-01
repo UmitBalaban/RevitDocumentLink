@@ -61,6 +61,8 @@ public sealed class SheetLookups
     public List<NamedSet> PrintSets { get; init; } = new();
     /// <summary>Sheet parameters that can be added as columns (names, sorted).</summary>
     public List<string> Parameters { get; init; } = new();
+    /// <summary>Sheet list schedules (incl. placeholder lists): name → visible field names in column order.</summary>
+    public Dictionary<string, List<string>> SheetSchedules { get; init; } = new();
 }
 
 /// <summary>A staged change of one sheet for SheetService.Apply.</summary>

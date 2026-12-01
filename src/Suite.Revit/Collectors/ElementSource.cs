@@ -16,13 +16,14 @@ public static partial class ElementSource
     {
         BuiltInCategory.OST_IOSModelGroups,
         BuiltInCategory.OST_IOSDetailGroups,
+        BuiltInCategory.OST_ProjectInformation, // export and import Project Information like any other category
     };
 
     /// <summary>
     /// Categories with elements in scope. Model tab = Model + AnalyticalModel categories plus groups;
     /// imported CAD categories (no BuiltInCategory, e.g. "Details.dwg") are left out.
     /// </summary>
-    public static List<CategoryItem> ListCategories(UIApplication app, CategoryType type, ElementScope scope, bool includeLinks = false)
+    public static List<CategoryItem> ListCategories(UIApplication app, CategoryType type, ElementScope scope, bool includeLinks = false, double? boxOffsetMm = null)
     {
         var uidoc = app.ActiveUIDocument;
         var doc = uidoc.Document;
@@ -30,7 +31,7 @@ public static partial class ElementSource
         foreach (Category c in doc.Settings.Categories) topLevel.Add(c.Id.Id());
 
         var found = new Dictionary<long, (Category Cat, int Count)>();
-        var elements = includeLinks ? Scoped(uidoc, scope).Concat(AllLinkedElements(doc, scope)) : Scoped(uidoc, scope);
+        var elements = includeLinks ? Scoped(uidoc, scope, boxOffsetMm).Concat(AllLinkedElements(doc, scope)) : Scoped(uidoc, scope, boxOffsetMm);
         foreach (var e in elements)
         {
             var c = e.Category;
@@ -63,10 +64,10 @@ public static partial class ElementSource
         IEnumerable<Element> elements = req.Tab switch
         {
             SourceTab.Elements when req.ElementIds.Count > 0 => req.ElementIds.Select(id => doc.GetElement(id.ToElementId())).Where(e => e is not null)!,
-            SourceTab.Elements => Scoped(uidoc, req.Scope).Where(e => typeSet.Contains(e.GetTypeId().Id())),
+            SourceTab.Elements => Scoped(uidoc, req.Scope, req.SectionBoxOffsetMm).Where(e => typeSet.Contains(e.GetTypeId().Id())),
             SourceTab.Schedules => req.ScheduleIds.SelectMany(id =>
                 new FilteredElementCollector(doc, id.ToElementId()).WhereElementIsNotElementType().ToElements()),
-            _ => Scoped(uidoc, req.Scope)
+            _ => Scoped(uidoc, req.Scope, req.Tab == SourceTab.Model ? req.SectionBoxOffsetMm : null)
                     .Where(e => e.Category is not null && req.CategoryIds.Contains(e.Category.Id.Id())),
         };
         if (req.IncludeLinks && req.Tab is SourceTab.Model or SourceTab.Annotation or SourceTab.Spatial)
@@ -104,21 +105,47 @@ public static partial class ElementSource
     public static string TypeName(Element e) => ParamResolver.TypeOf(e)?.Name ?? "";
 
     /// <summary>Non-type elements in scope. An empty selection yields no elements (not the whole model).</summary>
-    private static IEnumerable<Element> Scoped(UIDocument uidoc, ElementScope scope)
+    private static IEnumerable<Element> Scoped(UIDocument uidoc, ElementScope scope, double? boxOffsetMm = null)
     {
         var doc = uidoc.Document;
+        FilteredElementCollector c;
         switch (scope)
         {
             case ElementScope.ActiveView:
-                return new FilteredElementCollector(doc, doc.ActiveView.Id).WhereElementIsNotElementType();
+                c = new FilteredElementCollector(doc, doc.ActiveView.Id); break;
             case ElementScope.Selection:
                 var ids = uidoc.Selection.GetElementIds();
-                return ids.Count == 0
-                    ? Enumerable.Empty<Element>()
-                    : new FilteredElementCollector(doc, ids).WhereElementIsNotElementType();
+                if (ids.Count == 0) return Enumerable.Empty<Element>();
+                c = new FilteredElementCollector(doc, ids); break;
             default:
-                return new FilteredElementCollector(doc).WhereElementIsNotElementType();
+                c = new FilteredElementCollector(doc); break;
         }
+        c.WhereElementIsNotElementType();
+        if (boxOffsetMm is { } mm) c.WherePasses(SectionBoxFilter(doc, mm));
+        return c;
+    }
+
+    /// <summary>
+    /// "Inside the section box": elements whose bounding box meets the active 3D view's section box, grown by
+    /// <paramref name="offsetMm"/> (may be negative). Throws when the active view has no active section box.
+    /// </summary>
+    public static ElementFilter SectionBoxFilter(Document doc, double offsetMm)
+    {
+        if (doc.ActiveView is not View3D v || !v.IsSectionBoxActive)
+            throw new InvalidOperationException("The section box filter needs an active 3D view with its section box turned on.");
+        return SectionBoxFilter(v, offsetMm);
+    }
+
+    public static ElementFilter SectionBoxFilter(View3D v, double offsetMm)
+    {
+        var box = v.GetSectionBox();
+        var corners = new[] { box.Min.X, box.Max.X }.SelectMany(x => new[] { box.Min.Y, box.Max.Y }.SelectMany(y => new[] { box.Min.Z, box.Max.Z }
+            .Select(z => box.Transform.OfPoint(new XYZ(x, y, z))))).ToList();
+        var o = UnitUtils.ConvertToInternalUnits(offsetMm, UnitTypeId.Millimeters);
+        var min = new XYZ(corners.Min(p => p.X) - o, corners.Min(p => p.Y) - o, corners.Min(p => p.Z) - o);
+        var max = new XYZ(corners.Max(p => p.X) + o, corners.Max(p => p.Y) + o, corners.Max(p => p.Z) + o);
+        if (min.X > max.X || min.Y > max.Y || min.Z > max.Z) { min = max = new XYZ(1e9, 1e9, 1e9); } // shrunk away: nothing is inside
+        return new BoundingBoxIntersectsFilter(new Outline(min, max));
     }
 
     private sealed class IdComparer : IEqualityComparer<Element>
