@@ -17,7 +17,7 @@ public sealed record TemplateSetting(string Key, string Label, string Kind)
 /// <summary>View Templates + Template Transfer (docs/suite/20 cl. 2–3). API context.</summary>
 public static class TemplateService
 {
-    public const string VgKey = "VG", FiltersKey = "FILTERS";
+    public const string VgKey = "VG", FiltersKey = "FILTERS", LinksKey = "LINKS";
 
     public static List<TemplateInfo> ReadTemplates(Document doc)
     {
@@ -41,6 +41,11 @@ public static class TemplateService
         {
             list.Add(new(VgKey, "Visibility/Graphics – model, annotation, analytical and import categories (visibility + overrides)", "V/G"));
             list.Add(new(FiltersKey, $"Filters ({t.GetFilters().Count}) – with their overrides and visibility", "V/G"));
+#if REVIT2024_OR_GREATER
+            list.Add(new(LinksKey, "Revit Links – display settings per link (by host view, by linked view, custom)", "V/G"));
+#else
+            list.Add(new(LinksKey, "Revit Links – display settings per link (needs Revit 2024 or newer)", NotAvailable));
+#endif
         }
         foreach (var id in t.GetTemplateParameterIds())
         {
@@ -174,10 +179,11 @@ public static class TemplateService
             {
                 try
                 {
-                    if ((key == VgKey || key == FiltersKey) && !dst.AreGraphicsOverridesAllowed())
+                    if ((key is VgKey or FiltersKey or LinksKey) && !dst.AreGraphicsOverridesAllowed())
                         report.Add(new ReportRow(dst.Name, key == VgKey ? "V/G" : "Filters", ReportResult.Warning, "this view type has no Visibility/Graphics"));
                     else if (key == VgKey) report.Add(CopyCategories(doc, src, dst, options.Categories));
                     else if (key == FiltersKey) report.Add(CopyFilters(src, dst, options));
+                    else if (key == LinksKey) report.Add(CopyLinks(doc, src, dst));
                     else
                     {
                         var id = long.Parse(key).ToElementId();
@@ -270,6 +276,24 @@ public static class TemplateService
             n++;
         }
         return new ReportRow(dst.Name, "filters", ReportResult.Ok, $"{o.FilterMode}: {n} filters copied with overrides" + (removed > 0 ? $", {removed} removed first" : ""));
+    }
+
+    /// <summary>Revit link display settings (per link type and instance) copied from the source.</summary>
+    private static ReportRow CopyLinks(Document doc, View src, View dst)
+    {
+#if REVIT2024_OR_GREATER
+        var set = 0;
+        var ids = new FilteredElementCollector(doc).OfClass(typeof(RevitLinkType)).ToElementIds()
+            .Concat(new FilteredElementCollector(doc).OfClass(typeof(RevitLinkInstance)).ToElementIds());
+        foreach (var id in ids)
+        {
+            // GetLinkOverrides returns the effective settings ("by host view" when none were set), so the source always wins.
+            if (src.GetLinkOverrides(id) is { } s) { dst.SetLinkOverrides(id, s); set++; }
+        }
+        return new ReportRow(dst.Name, "Revit links", ReportResult.Ok, $"{set} link settings copied");
+#else
+        return new ReportRow(dst.Name, "Revit links", ReportResult.Warning, "needs Revit 2024 or newer");
+#endif
     }
 
     /// <summary>View templates can't be duplicated with View.Duplicate; copying the element works (Revit adds a number to the name).</summary>

@@ -59,7 +59,7 @@ var rows = new List<string[]>
     R("Views","ViewManager > Template Transfer","Origin / destination templates, property ticks","Var","Var","","-","",""),
     R("Views","ViewManager > Template Transfer","V/G per-item picker (e.g. 12/40 categories)","Var","Var","0.32.0: V/G kategorileri ve filtreler için seçici (12/40)","-","",""),
     R("Views","ViewManager > Template Transfer","Filter mode: add only new / add + overwrite / replace all","Var","Var","0.32.0","-","",""),
-    R("Views","ViewManager > Template Transfer","Revit Links V/G overrides","Var","Yok","","Ertele","P3","M"),
+    R("Views","ViewManager > Template Transfer","Revit Links V/G overrides","Var","Var","0.36.0: link başına görünüm ayarları (Revit 2024+)","-","",""),
     R("Views","(ours)","Model Display, Sketchy Lines, View Range, Color Scheme copy; greyed non-API settings","-","Bizde fazla","0.17.1","-","",""),
     R("Views","ViewManager > View Range","Levels, offsets, cut plane, batch change, rule warnings","Var","Var","","-","",""),
     R("Views","ViewAligner","Align viewports across sheets","Var","Var","Model koordinatı / viewport konumu, scope box","-","",""),
