@@ -22,6 +22,8 @@ public sealed class ModuleProfile
     public string Get(string key, string fallback = "") => Values.TryGetValue(key, out var v) ? v : fallback;
     public bool GetBool(string key, bool fallback) => Values.TryGetValue(key, out var v) && bool.TryParse(v, out var b) ? b : fallback;
     public NameRecipe? Recipe(string key) => Recipes.TryGetValue(key, out var r) ? r : null;
+    /// <summary>Shown by combo boxes whose template ignores DisplayMemberPath (the ProfileBar selection box).</summary>
+    public override string ToString() => Name;
 }
 
 /// <summary>One JSON file per profile in %AppData%\DocumentLink\Profiles\Modules\&lt;module&gt;; import / export to any folder (e.g. a team share).</summary>

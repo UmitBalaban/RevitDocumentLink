@@ -96,6 +96,8 @@ public sealed partial class HealthViewModel : ObservableObject
         Evaluate();
     }
 
+    public HealthRuleRow Rule(string key) => Rules.First(r => r.Key == key);
+
     public HealthRuleSet RuleSet() => new() { Rules = Rules.Select(r => new HealthRule { Key = r.Key, Severity = r.Severity, Value = r.Value }).ToList() };
 
     public void SetSelection(IEnumerable<HealthRow> rows)

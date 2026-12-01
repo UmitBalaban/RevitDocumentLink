@@ -371,25 +371,14 @@
                                         <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
                                 </Border>
-                                <DataGrid ItemsSource="{Binding RowsView}" SelectionMode="Extended" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+                                <DataGrid x:Name="ImportGrid" ItemsSource="{Binding RowsView}" SelectionMode="Extended" IsVisibleChanged="ImportGrid_IsVisibleChanged">
                                     <DataGrid.GroupStyle>
                                         <GroupStyle>
-                                            <GroupStyle.ContainerStyle>
-                                                <Style TargetType="GroupItem">
-                                                    <Setter Property="Template">
-                                                        <Setter.Value>
-                                                            <ControlTemplate TargetType="GroupItem">
-                                                                <Expander IsExpanded="True" Foreground="{DynamicResource Text}">
-                                                                    <Expander.Header>
-                                                                        <TextBlock FontWeight="SemiBold"><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ("/><Run Text="{Binding ItemCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
-                                                                    </Expander.Header>
-                                                                    <ItemsPresenter/>
-                                                                </Expander>
-                                                            </ControlTemplate>
-                                                        </Setter.Value>
-                                                    </Setter>
-                                                </Style>
-                                            </GroupStyle.ContainerStyle>
+                                            <GroupStyle.HeaderTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock FontWeight="SemiBold" Margin="6,8,6,2"><Run Text="▸ "/><Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  ("/><Run Text="{Binding ItemCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                                </DataTemplate>
+                                            </GroupStyle.HeaderTemplate>
                                         </GroupStyle>
                                     </DataGrid.GroupStyle>
                                     <DataGrid.Columns>

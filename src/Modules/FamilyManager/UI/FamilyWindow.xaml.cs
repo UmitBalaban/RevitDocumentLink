@@ -61,6 +61,19 @@ public partial class FamilyWindow : Window
 
     private void RenameGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Rename.SetSelection(RenameGrid.SelectedItems.OfType<FamilyRow>());
     private void WorksetGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Worksets.SetSelection(WorksetGrid.SelectedItems.OfType<WorksetRow>());
+    /// <summary>
+    /// A grouped DataGrid first laid out on a hidden tab keeps collapsed columns (WPF); re-applying the widths when it
+    /// becomes visible fixes them.
+    /// </summary>
+    private void ImportGrid_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not true) return;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            foreach (var c in ImportGrid.Columns) { var w = c.Width; c.Width = 0; c.Width = w; }
+        }), System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private void HealthGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Health.SetSelection(HealthGrid.SelectedItems.OfType<HealthRow>());
 
     /// <summary>Family names of system families, groups and assemblies can't be edited.</summary>

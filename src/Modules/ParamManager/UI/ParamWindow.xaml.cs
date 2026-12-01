@@ -25,7 +25,7 @@ public partial class ParamWindow : Window
             Grid.BeginEdit();
         };
         DataContext = _vm;
-        Loaded += async (_, _) => await _vm.LoadAsync();
+        Loaded += async (_, _) => { if (RevitTask.IsReady) await _vm.LoadAsync(); };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
         InputBindings.Add(new KeyBinding(_vm.AddCommand, Key.N, ModifierKeys.Control));
         _vm.PropertyChanged += (_, e) =>
