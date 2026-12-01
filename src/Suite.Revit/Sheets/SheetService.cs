@@ -98,12 +98,7 @@ public static class SheetService
         return list;
     }
 
-    private static string Text(Parameter p) => p.StorageType switch
-    {
-        StorageType.String => p.AsString() ?? "",
-        StorageType.None => "",
-        _ => p.AsValueString() ?? "",
-    };
+    private static string Text(Parameter p) => ParamText.Read(p);
 
     /// <summary>
     /// Creates (empty / from template / duplicate), renumbers (two passes so swaps work), renames, changes title blocks,
@@ -413,16 +408,7 @@ public static class SheetService
     private static void SetParam(ViewSheet s, string name, string value)
     {
         var p = s.LookupParameter(name) ?? throw new InvalidOperationException("the sheet has no such parameter");
-        if (p.IsReadOnly) throw new InvalidOperationException("read-only");
-        var ok = p.StorageType switch
-        {
-            StorageType.String => p.Set(value),
-            StorageType.Integer when p.Definition.GetDataType() == SpecTypeId.Boolean.YesNo =>
-                p.Set(value.Trim().ToLowerInvariant() is "yes" or "1" or "true" ? 1 : 0),
-            StorageType.Integer or StorageType.Double => value.Length == 0 ? false : p.SetValueString(value),
-            _ => throw new InvalidOperationException("this parameter type can't be set from text"),
-        };
-        if (!ok) throw new InvalidOperationException($"'{value}' is not a valid value");
+        ParamText.Set(p, value);
     }
 
     /// <summary>Creates or updates a Revit print set (ViewSheetSet) with the given sheets. Own transaction.</summary>

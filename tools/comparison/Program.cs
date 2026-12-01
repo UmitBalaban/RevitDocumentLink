@@ -49,7 +49,7 @@ var rows = new List<string[]>
     R("Parameters","(ours)","Which categories a parameter is bound to, at a glance","-","Bizde fazla","","-","",""),
 
     R("Views","ViewManager > Views","Filter by view type","Var","Var","Solda view tipi listesi + sayılar (karar 26)","-","",""),
-    R("Views","ViewManager > Views","Any parameter as a column (header right-click)","Var","Kısmen","Sabit sütunlar: template, scope box, detail level, scale, phase, phase filter, discipline, title on sheet","Tamamla","P2","M"),
+    R("Views","ViewManager > Views","Any parameter as a column (header right-click)","Var","Var","0.33.0: Columns… + başlıkta sağ tık; düzenlenebilir, Excel ve profilde","-","",""),
     R("Views","ViewManager > Views","Open / duplicate (3 modes) / delete","Var","Var","","-","",""),
     R("Views","ViewManager > Views","Excel export / import of the view list","Var","Var","0.23.0: açılır listeler, template kilidi uyarıları","-","",""),
     R("Views","ViewManager > Views","Rename, Build Name, V/S sets, clear modifications","Var","Var","Name Builder önizlemeli (karar 27)","-","",""),

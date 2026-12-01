@@ -26,6 +26,15 @@ public static class ViewService
         (ViewProps.TitleOnSheet, BuiltInParameter.VIEW_DESCRIPTION),
     };
 
+    /// <summary>Parameters shown as fixed columns or meaningless as text; not offered as extra columns.</summary>
+    private static readonly HashSet<BuiltInParameter> NotExtra = new()
+    {
+        BuiltInParameter.VIEW_NAME, BuiltInParameter.VIEW_TEMPLATE, BuiltInParameter.VIEW_TYPE, BuiltInParameter.VIEW_FAMILY,
+        BuiltInParameter.VIEW_SCALE, BuiltInParameter.VIEW_SCALE_PULLDOWN_IMPERIAL, BuiltInParameter.ELEM_FAMILY_PARAM, BuiltInParameter.ELEM_TYPE_PARAM,
+        BuiltInParameter.ELEM_FAMILY_AND_TYPE_PARAM, BuiltInParameter.ELEM_CATEGORY_PARAM, BuiltInParameter.ELEM_CATEGORY_PARAM_MT,
+        BuiltInParameter.SYMBOL_ID_PARAM, BuiltInParameter.VIEW_DEPENDENCY,
+    };
+
     public static string Label(ViewType t) => t switch
     {
         ViewType.FloorPlan => "Floor Plan",
@@ -57,6 +66,13 @@ public static class ViewService
         var phases = doc.Phases.Cast<Phase>().Select(p => L(p)).ToList();
         var filters = new FilteredElementCollector(doc).OfClass(typeof(PhaseFilter)).Select(e => L(e)).OrderBy(f => f.Label).ToList();
         filters.Insert(0, none);
+        var names = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
+        var fixedBips = new HashSet<BuiltInParameter>(PropParams.Select(p => p.Bip).Concat(NotExtra));
+        foreach (var g in new FilteredElementCollector(doc).OfClass(typeof(View)).Cast<View>().Where(v => !v.IsTemplate).GroupBy(v => v.ViewType))
+            foreach (var v in g.Take(10))
+                foreach (Parameter p in v.Parameters)
+                    if (p.StorageType != StorageType.None && !(p.Definition is InternalDefinition d && fixedBips.Contains(d.BuiltInParameter)))
+                        names.Add(p.Definition.Name);
         return new ViewLookups
         {
             Templates = templates, ScopeBoxes = scope, Phases = phases, PhaseFilters = filters,
@@ -64,10 +80,11 @@ public static class ViewService
                 .Select(d => new LabeledId(d.ToString(), d.ToString())).ToList(),
             Disciplines = Enum.GetValues(typeof(ViewDiscipline)).Cast<ViewDiscipline>()
                 .Select(d => new LabeledId(d.ToString(), d.ToString())).ToList(),
+            Parameters = names.ToList(),
         };
     }
 
-    public static List<ViewInfo> ReadViews(Document doc)
+    public static List<ViewInfo> ReadViews(Document doc, IReadOnlyCollection<string>? parameters = null)
     {
         // Placement: viewports and schedule instances → sheet numbers.
         var placed = new Dictionary<long, List<string>>();
@@ -110,6 +127,13 @@ public static class ViewService
                     case ViewProps.Discipline: info.Discipline = Enum.IsDefined(typeof(ViewDiscipline), p.AsInteger()) ? ((ViewDiscipline)p.AsInteger()).ToString() : ""; break;
                     case ViewProps.TitleOnSheet: info.TitleOnSheet = p.AsString() ?? ""; break;
                 }
+            }
+            foreach (var name in parameters ?? Array.Empty<string>())
+            {
+                var p = v.LookupParameter(name);
+                if (p is null) continue;
+                info.Params[name] = ParamText.Read(p);
+                if (!ParamText.Editable(p)) info.ReadOnlyParams.Add(name);
             }
             if (info.TemplateId > 0)
             {
@@ -220,6 +244,14 @@ public static class ViewService
 
     private static void SetProperty(Document doc, View v, string key, string value)
     {
+        if (key.StartsWith(ViewProps.ParamPrefix, StringComparison.Ordinal))
+        {
+            var name = key.Substring(ViewProps.ParamPrefix.Length);
+            var pp = v.LookupParameter(name) ?? throw new InvalidOperationException("this view has no such parameter");
+            if (pp.IsReadOnly) throw new InvalidOperationException("controlled by the view template or read-only");
+            ParamText.Set(pp, value);
+            return;
+        }
         if (key == ViewProps.Template)
         {
             var id = long.Parse(value).ToElementId();

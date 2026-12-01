@@ -135,6 +135,8 @@
                                                       SelectedValue="{Binding BatchTemplate}" ToolTip="Template to set on the selected views (&lt;None&gt; removes it)"/>
                                             <Button Style="{StaticResource PbButton}" Content="Set template" Command="{Binding SetTemplateCommand}" Margin="4,0,8,0"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Open" Command="{Binding OpenViewCommand}" ToolTip="Open the selected view in Revit" Margin="0,0,4,0"/>
+                                            <Button Style="{StaticResource PbGhost}" Content="Columns…" Command="{Binding ChooseColumnsCommand}" Margin="0,0,4,0"
+                                                    ToolTip="Show any view parameter as a column (also: right-click a column header)"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Export Excel…" Command="{Binding ExportExcelCommand}" Margin="0,0,4,0"
                                                     ToolTip="Shown views with name, template, scope box, detail level, scale, phase … (dropdowns); grey columns are read-only"/>
                                             <Button Style="{StaticResource PbGhost}" Content="Import Excel…" Command="{Binding ImportExcelCommand}" ToolTip="Stages the changes from the workbook; nothing changes until Apply"/>
@@ -143,7 +145,8 @@
                                     </DockPanel>
                                 </Border>
                                 <DataGrid x:Name="Grid" ItemsSource="{Binding RowsView}" RowStyle="{StaticResource RowStyle}" SelectionMode="Extended"
-                                          SelectionChanged="Grid_SelectionChanged" FrozenColumnCount="2" MouseDoubleClick="Grid_MouseDoubleClick">
+                                          SelectionChanged="Grid_SelectionChanged" FrozenColumnCount="2" MouseDoubleClick="Grid_MouseDoubleClick"
+                                          PreviewMouseRightButtonUp="Grid_HeaderRightClick">
                                     <DataGrid.Columns>
                                         <DataGridTextColumn Header="" Binding="{Binding StateGlyph}" Width="26" IsReadOnly="True"/>
                                         <DataGridTextColumn Header="Name" Binding="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Width="230"/>
@@ -190,7 +193,7 @@
                                                 <DataTemplate><TextBox Text="{Binding TitleOnSheet, UpdateSourceTrigger=LostFocus}" IsEnabled="{Binding CanTitle}" BorderThickness="0" Background="Transparent"/></DataTemplate>
                                             </DataGridTemplateColumn.CellTemplate>
                                         </DataGridTemplateColumn>
-                                        <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="*" IsReadOnly="True"/>
+                                        <DataGridTextColumn x:Name="ErrorColumn" Header="Error" Binding="{Binding Error}" Width="*" IsReadOnly="True"/>
                                     </DataGrid.Columns>
                                 </DataGrid>
                             </DockPanel>

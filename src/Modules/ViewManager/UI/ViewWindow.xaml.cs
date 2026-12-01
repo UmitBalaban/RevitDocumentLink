@@ -17,6 +17,7 @@ public partial class ViewWindow : Window
         Title = $"DocumentLink {AddinInfo.Version} – Views (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Views · {AddinInfo.Version}";
         _vm.Owner = () => this;
+        _vm.ColumnsChanged += BuildParamColumns;
         DataContext = _vm;
         Profiles.Attach("Views", () => { var p = new ModuleProfile(); _vm.CaptureProfile(p); return p; }, p => _vm.ApplyProfile(p));
         Loaded += async (_, _) =>
@@ -33,6 +34,48 @@ public partial class ViewWindow : Window
             if (e.OriginalSource == Tabs) BottomBar.Visibility = Tabs.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
         };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
+    }
+
+    private readonly List<DataGridColumn> _paramColumns = new();
+
+    /// <summary>One text column per extra parameter, before the Error column; read-only when no shown view can edit it.</summary>
+    private void BuildParamColumns()
+    {
+        foreach (var c in _paramColumns) Grid.Columns.Remove(c);
+        _paramColumns.Clear();
+        var at = Grid.Columns.IndexOf(ErrorColumn);
+        foreach (var name in _vm.Columns)
+        {
+            var readOnly = _vm.Rows.Where(r => r.HasParam(name)).All(r => r.Info.ReadOnlyParams.Contains(name));
+            var col = new DataGridTextColumn
+            {
+                Header = name, Width = 130, IsReadOnly = readOnly, SortMemberPath = $"[{name}]",
+                Binding = new System.Windows.Data.Binding($"[{name}]") { UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.LostFocus },
+            };
+            Grid.Columns.Insert(at++, col);
+            _paramColumns.Add(col);
+        }
+    }
+
+    /// <summary>Right-click on a column header: add parameter columns, or remove this one.</summary>
+    private void Grid_HeaderRightClick(object sender, MouseButtonEventArgs e)
+    {
+        DependencyObject? d = e.OriginalSource as DependencyObject;
+        while (d is not null and not System.Windows.Controls.Primitives.DataGridColumnHeader) d = System.Windows.Media.VisualTreeHelper.GetParent(d);
+        if (d is not System.Windows.Controls.Primitives.DataGridColumnHeader header) return;
+        var menu = new ContextMenu { Resources = Resources, PlacementTarget = header };
+        var add = new MenuItem { Header = "Parameter columns…" };
+        add.Click += (_, _) => _vm.ChooseColumnsCommand.Execute(null);
+        menu.Items.Add(add);
+        if (header.Column is { } col && _paramColumns.Contains(col))
+        {
+            var name = (string)col.Header;
+            var remove = new MenuItem { Header = $"Remove '{name}' column" };
+            remove.Click += async (_, _) => await _vm.RemoveColumnAsync(name);
+            menu.Items.Add(remove);
+        }
+        menu.IsOpen = true;
+        e.Handled = true;
     }
 
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.SetSelection(Grid.SelectedItems.OfType<ViewRow>());

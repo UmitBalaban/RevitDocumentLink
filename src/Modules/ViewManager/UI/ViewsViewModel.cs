@@ -35,6 +35,7 @@ public sealed class ViewRow : StagedRow
         Init(ViewProps.PhaseFilter, info.PhaseFilterId.ToString());
         Init(ViewProps.Discipline, info.Discipline);
         Init(ViewProps.TitleOnSheet, info.TitleOnSheet);
+        foreach (var kv in info.Params) Init(ViewProps.ParamPrefix + kv.Key, kv.Value);
         PropertyChanged += (_, e) => { if (e.PropertyName == nameof(State)) Raise(nameof(StateGlyph)); };
     }
 
@@ -47,6 +48,20 @@ public sealed class ViewRow : StagedRow
     public string? PhaseFilter { get => Get<string>(); set => Set(value); }
     public string? Discipline { get => Get<string>(); set => Set(value); }
     public string? TitleOnSheet { get => Get<string>(); set => Set(value); }
+
+    /// <summary>Extra parameter column value (bound as [name]).</summary>
+    public string? this[string param]
+    {
+        get => Get<string>(ViewProps.ParamPrefix + param);
+        set
+        {
+            if (!HasParam(param) || Info.ReadOnlyParams.Contains(param)) return;
+            Set(value, ViewProps.ParamPrefix + param);
+            Raise("Item[]");
+        }
+    }
+
+    public bool HasParam(string param) => Info.Params.ContainsKey(param);
 
     public string ViewType => Info.ViewTypeLabel;
     public string Level => Info.Level;
@@ -98,6 +113,8 @@ public sealed class ViewRow : StagedRow
         Put(ViewProps.PhaseFilter, PhaseFilter, Info.PhaseFilterId.ToString());
         Put(ViewProps.Discipline, Discipline, Info.Discipline);
         Put(ViewProps.TitleOnSheet, TitleOnSheet, Info.TitleOnSheet);
+        foreach (var kv in Info.Params)
+            if (!Info.ReadOnlyParams.Contains(kv.Key)) Put(ViewProps.ParamPrefix + kv.Key, this[kv.Key], kv.Value);
         return c;
     }
 }
@@ -175,14 +192,16 @@ public sealed partial class ViewsViewModel : ObservableObject
     {
         IsBusy = true;
         Status = "Reading views…";
+        var columns = _columns.ToList();
         try
         {
             var (lookups, views, sets) = await RevitTask.RunAsync(app =>
             {
                 var doc = app.ActiveUIDocument.Document;
-                return (ViewService.Lookups(doc), ViewService.ReadViews(doc), SetStore.Read(doc));
+                return (ViewService.Lookups(doc), ViewService.ReadViews(doc, columns), SetStore.Read(doc));
             });
             Lookups = lookups;
+            _columns = columns.Where(lookups.Parameters.Contains).ToList();
             _sets = sets;
             var keepTypes = Types.Where(t => t.IsChecked).Select(t => t.Label).ToHashSet();
             Rows.Clear();
@@ -195,10 +214,40 @@ public sealed partial class ViewsViewModel : ObservableObject
                 Types.Add(n);
             }
             RefreshSetNames();
+            ColumnsChanged?.Invoke();
             Status = $"{views.Count} views · {views.Count(v => v.Sheet.Length > 0)} on sheets · {lookups.Templates.Count - 1} templates";
         }
         catch (Exception ex) { Fail("Reading views failed", ex); }
         finally { IsBusy = false; }
+    }
+
+    // ---------- Parameter columns ----------
+
+    private static readonly List<string> RememberedColumns = new();
+    private List<string> _columns = RememberedColumns.ToList();
+    /// <summary>Extra parameter columns shown in the table (the window builds them).</summary>
+    public IReadOnlyList<string> Columns => _columns;
+    public event Action? ColumnsChanged;
+
+    [RelayCommand]
+    private async Task ChooseColumnsAsync()
+    {
+        var chosen = CheckListDialog.Ask(Owner?.Invoke(), "Parameter columns", Lookups.Parameters, _columns);
+        if (chosen is not null) await SetColumnsAsync(chosen);
+    }
+
+    public Task RemoveColumnAsync(string name) => SetColumnsAsync(_columns.Where(c => c != name).ToList());
+
+    /// <summary>Shows these parameter columns (reloads the views; asks first when staged changes would be lost).</summary>
+    public async Task SetColumnsAsync(IReadOnlyList<string> columns)
+    {
+        if (columns.SequenceEqual(_columns)) return;
+        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the views; {PendingCount} staged changes are lost. Continue?", "DocumentLink",
+                MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        _columns = columns.ToList();
+        RememberedColumns.Clear();
+        RememberedColumns.AddRange(_columns);
+        await LoadAsync();
     }
 
     // ---------- Excel (comparison 2026-12-01: ViewManager Views import/export) ----------
@@ -221,13 +270,16 @@ public sealed partial class ViewsViewModel : ObservableObject
             new(HScale, Width: 9), new(HPhase, l.Phases.Select(t => t.Label).ToList()), new(HPhaseFilter, l.PhaseFilters.Select(t => t.Label).ToList()),
             new(HDiscipline, l.Disciplines.Select(t => t.Label).ToList(), Width: 14), new(HTitle, Width: 24),
         };
+        var shown = RowsView.Cast<ViewRow>().Where(r => !r.IsCopy && r.State != RowState.ToDelete).ToList();
+        foreach (var c in _columns)
+            cols.Add(new(c, ReadOnly: shown.Where(r => r.HasParam(c)).All(r => r.Info.ReadOnlyParams.Contains(c)), Width: 18));
         var rows = RowsView.Cast<ViewRow>().Where(r => !r.IsCopy && r.State != RowState.ToDelete).Select(r => new[]
         {
             r.Info.Id.ToString(), r.Name ?? "", r.ViewType, r.Level, r.Sheet, LabelOf(r.TemplateChoices, r.Template),
             r.CanScopeBox ? LabelOf(l.ScopeBoxes, r.ScopeBox) : "", r.CanDetailLevel ? LabelOf(l.DetailLevels, r.DetailLevel) : "", r.CanScale ? r.Scale ?? "" : "",
             r.CanPhase ? LabelOf(l.Phases, r.Phase) : "", r.CanPhaseFilter ? LabelOf(l.PhaseFilters, r.PhaseFilter) : "",
             r.CanDiscipline ? LabelOf(l.Disciplines, r.Discipline) : "", r.CanTitle ? r.TitleOnSheet ?? "" : "",
-        }).ToList();
+        }.Concat(_columns.Select(c => r[c] ?? "")).ToArray()).ToList();
         return (cols, rows);
     }
 
@@ -277,6 +329,12 @@ public sealed partial class ViewsViewModel : ObservableObject
                 if (r.CanTitle) r.TitleOnSheet = title;
                 else if (title.Length > 0) report.Add(new ReportRow(r.Name ?? "", HTitle, ReportResult.Warning, "not available or controlled by the template – skipped"));
             }
+            foreach (var c in _columns)
+            {
+                if (!x.TryGetValue(c, out var pv) || pv == (r[c] ?? "")) continue;
+                if (!r.HasParam(c) || r.Info.ReadOnlyParams.Contains(c)) { if (pv.Length > 0) report.Add(new ReportRow(r.Name ?? "", c, ReportResult.Warning, "not on this view or read-only – skipped")); continue; }
+                r[c] = pv;
+            }
             if (r.IsModified && !before) changed++;
         }
         Revalidate();
@@ -319,6 +377,7 @@ public sealed partial class ViewsViewModel : ObservableObject
         p.Lists["Views.Types"] = Types.Where(t => t.IsChecked).Select(t => t.Label).ToList();
         p.Values["Views.OnSheet"] = OnSheet;
         p.Values["Views.Set"] = SetFilter;
+        p.Lists["Views.Columns"] = _columns.ToList();
     }
 
     public void ApplyProfile(ModuleProfile p)
@@ -331,6 +390,7 @@ public sealed partial class ViewsViewModel : ObservableObject
         }
         if (OnSheetChoices.Contains(p.Get("Views.OnSheet"))) OnSheet = p.Get("Views.OnSheet");
         if (SetNames.Contains(p.Get("Views.Set"))) SetFilter = p.Get("Views.Set");
+        if (p.Lists.ContainsKey("Views.Columns")) _ = SetColumnsAsync(p.List("Views.Columns").Where(c => Lookups.Parameters.Count == 0 || Lookups.Parameters.Contains(c)).ToList());
         Status = $"Profile '{p.Name}' loaded.";
     }
 

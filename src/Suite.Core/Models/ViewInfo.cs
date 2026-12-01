@@ -27,6 +27,9 @@ public sealed class ViewInfo
     public bool CanDuplicate { get; set; }
     /// <summary>Properties the view's template controls (read-only in the grid): TEMPLATE-controlled keys, see ViewProps.</summary>
     public List<string> Controlled { get; set; } = new();
+    /// <summary>Extra parameter columns: name → value as shown in Properties; <see cref="ReadOnlyParams"/> can't be edited.</summary>
+    public Dictionary<string, string> Params { get; set; } = new();
+    public List<string> ReadOnlyParams { get; set; } = new();
     /// <summary>Which of the editable properties exist on this view (e.g. drafting views have no scope box).</summary>
     public List<string> Has { get; set; } = new();
 }
@@ -34,6 +37,8 @@ public sealed class ViewInfo
 /// <summary>Keys of the editable view properties (used in Controlled / Has and for staged changes).</summary>
 public static class ViewProps
 {
+    /// <summary>Prefix of extra parameter keys in <see cref="ViewChange.Values"/> ("P:Sub-Discipline").</summary>
+    public const string ParamPrefix = "P:";
     public const string Name = "Name", Template = "Template", ScopeBox = "ScopeBox", DetailLevel = "DetailLevel", Scale = "Scale",
         Phase = "Phase", PhaseFilter = "PhaseFilter", Discipline = "Discipline", TitleOnSheet = "TitleOnSheet";
 }
@@ -48,6 +53,8 @@ public sealed class ViewLookups
     public List<LabeledId> PhaseFilters { get; init; } = new();
     public List<LabeledId> DetailLevels { get; init; } = new();
     public List<LabeledId> Disciplines { get; init; } = new();
+    /// <summary>Other view parameters that can be shown as extra columns (by name).</summary>
+    public List<string> Parameters { get; init; } = new();
 }
 
 /// <summary>A staged change of one view for ViewService.Apply.</summary>
