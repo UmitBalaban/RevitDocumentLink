@@ -470,7 +470,7 @@
                                     <TextBlock Text="Reset view"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource PbGhost}" IsEnabled="False" ToolTip="Export / import project standards – coming in M8">
+                            <Button Style="{StaticResource PbGhost}" Click="ProjectStandards_Click" ToolTip="Object Styles to Excel and back (line weights, colours, patterns, materials)">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock FontFamily="{StaticResource Glyphs}" Text="&#xE713;" Margin="0,0,6,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Project standards"/>

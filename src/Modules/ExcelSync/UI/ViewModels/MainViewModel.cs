@@ -723,6 +723,50 @@ public partial class MainViewModel : ObservableObject
         });
     }
 
+    // ---------- Project standards: Object Styles ----------
+
+    public async Task ExportObjectStylesAsync()
+    {
+        var dlg = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "Object Styles.xlsx", Title = "Export Object Styles" };
+        if (dlg.ShowDialog() != true) return;
+        if (IsFileLocked(dlg.FileName)) { MessageBox.Show($"{Path.GetFileName(dlg.FileName)} is open in another program. Close it and try again.", "DocumentLink"); return; }
+        await Busy("Reading Object Styles…", async () =>
+        {
+            var (rows, patterns, materials) = await RevitTask.RunAsync(app =>
+            {
+                var doc = app.ActiveUIDocument.Document;
+                return (ObjectStyleService.Read(doc), ObjectStyleService.Patterns(doc), ObjectStyleService.Materials(doc));
+            });
+            var (cols, data) = ObjectStyleTable.ToGrid(rows, patterns, materials);
+            await Task.Run(() => GridExcel.Write(dlg.FileName, ObjectStyleTable.Sheet, cols, data));
+            Status = $"{rows.Count} object styles exported. Edit weights, colours (RGB 000-128-255), patterns or materials, then Import Object Styles.";
+            Log.Info($"Object Styles export: {rows.Count} rows -> {dlg.FileName}");
+            if (ExportOpenFile) System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true });
+        });
+    }
+
+    public async Task ImportObjectStylesAsync()
+    {
+        var dlg = new OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", Title = "Import Object Styles" };
+        if (dlg.ShowDialog() != true) return;
+        List<ObjectStyleRow> rows;
+        List<string> problems;
+        try { (rows, problems) = ObjectStyleTable.FromGrid(GridExcel.Read(dlg.FileName, ObjectStyleTable.Sheet)); }
+        catch (Exception ex) { MessageBox.Show($"The workbook has no '{ObjectStyleTable.Sheet}' sheet from DocumentLink:\n{ex.Message}", "DocumentLink"); return; }
+        if (ChoiceDialog.Ask(DialogOwner, "Import Object Styles",
+                $"{rows.Count} rows read{(problems.Count > 0 ? $", {problems.Count} values skipped" : "")}. Changed values are written to the model in one Undo step.",
+                "Import", "Cancel") != 0) return;
+        await Busy("Writing Object Styles…", async () =>
+        {
+            var report = await RevitTask.RunAsync(app => ObjectStyleService.Apply(app.ActiveUIDocument.Document, rows));
+            report.InsertRange(0, problems.Select(p => new Core.Staging.ReportRow("Workbook", "skipped", Core.Staging.ReportResult.Warning, p)));
+            var set = report.Count(r => r.Result == Core.Staging.ReportResult.Ok && r.Action.EndsWith(" set"));
+            Status = $"Object Styles: {set} values changed.";
+            Log.Info($"Object Styles import: {set} values from {dlg.FileName}");
+            ReportWindow.Open(DialogOwner, "Object Styles import", report);
+        });
+    }
+
     // ---------- View tools (Show / Isolate / Section box / Reset) ----------
 
     /// <summary>Runs a view tool on the elements of the given categories (or of all checked ones when null).</summary>

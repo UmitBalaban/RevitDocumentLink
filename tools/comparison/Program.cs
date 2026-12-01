@@ -14,7 +14,7 @@ var rows = new List<string[]>
     R("Excel Sync","SheetLink > all tabs","Right-click: order by instance / type, select all","Var","Var","0.34.0: kategori listesinde sağ tık","-","",""),
     R("Excel Sync","SheetLink > all tabs","Isolate selection in a temporary view","Var","Var","0.30.0: Isolate (geçici), Section box (3D), Reset view eski section box'ı geri koyar","-","",""),
     R("Excel Sync","SheetLink > Model / Elements","Section box filter (3D view, offset)","Var","Var","0.35.0: Inside section box + ofset (mm), Model / Elements","-","",""),
-    R("Excel Sync","SheetLink > all tabs","Export Project Standards (Project Info, Object/Line Styles, Families)","Var","Yok","Başlık var, işlev yok","Ertele","P3","L"),
+    R("Excel Sync","SheetLink > all tabs","Export Project Standards (Project Info, Object/Line Styles, Families)","Var","Kısmen","0.37.0: Object Styles export / import (kalınlık, renk, desen, malzeme); Line Styles ve family listesi yok (sahip kararı)","-","",""),
     R("Excel Sync","SheetLink > all tabs","Import Project Information back to the model","Var","Var","0.35.0: Model sekmesinde Project Information kategorisi, normal export/import","-","",""),
     R("Excel Sync","SheetLink > all tabs","Reset selections","Var","Var","","-","",""),
     R("Excel Sync","SheetLink > all tabs","Preview / Edit tab (edit cells, Update Model without Excel)","Var","Var","0.25.0: renkli tablo, tip hücresi tüm tip satırlarına kopyalanır, Preview import","-","",""),

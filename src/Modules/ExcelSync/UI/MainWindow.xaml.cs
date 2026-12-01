@@ -445,6 +445,14 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    private void ProjectStandards_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = NewMenu();
+        menu.Items.Add(MenuItem("Export Object Styles…", () => _ = _vm.ExportObjectStylesAsync()));
+        menu.Items.Add(MenuItem("Import Object Styles…", () => _ = _vm.ImportObjectStylesAsync()));
+        OpenBelow(menu, (UIElement)sender);
+    }
+
     private static void CopyText(string text)
     {
         try { Clipboard.SetText(text); }
