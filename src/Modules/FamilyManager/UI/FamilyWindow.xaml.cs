@@ -11,7 +11,8 @@ namespace DocumentLink.FamilyManager.UI;
 public sealed class FamiliesViewModel : ObservableObject
 {
     public RenameViewModel Rename { get; } = new();
-    public int PendingCount => Rename.PendingCount;
+    public WorksetsViewModel Worksets { get; } = new();
+    public int PendingCount => Rename.PendingCount + Worksets.PendingCount;
 }
 
 public partial class FamilyWindow : Window
@@ -25,18 +26,22 @@ public partial class FamilyWindow : Window
         Title = $"DocumentLink {AddinInfo.Version} – Families (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Families · {AddinInfo.Version}";
         _vm.Rename.Owner = () => this;
+        _vm.Worksets.Owner = () => this;
         DataContext = _vm;
-        Profiles.Attach("Families", () => { var p = new ModuleProfile(); _vm.Rename.CaptureProfile(p); return p; }, p => _vm.Rename.ApplyProfile(p));
+        Profiles.Attach("Families", () => { var p = new ModuleProfile(); _vm.Rename.CaptureProfile(p); _vm.Worksets.CaptureProfile(p); return p; },
+            p => { _vm.Rename.ApplyProfile(p); _vm.Worksets.ApplyProfile(p); });
         Loaded += async (_, _) =>
         {
             if (!RevitTask.IsReady) return;
             await _vm.Rename.LoadAsync();
+            await _vm.Worksets.LoadAsync();
             Profiles.LoadLast();
         };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
     }
 
     private void RenameGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Rename.SetSelection(RenameGrid.SelectedItems.OfType<FamilyRow>());
+    private void WorksetGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Worksets.SetSelection(WorksetGrid.SelectedItems.OfType<WorksetRow>());
 
     /// <summary>Family names of system families, groups and assemblies can't be edited.</summary>
     private void RenameGrid_BeginningEdit(object? sender, DataGridBeginningEditEventArgs e)

@@ -158,3 +158,27 @@ public class FamilyUiTests
         Assert.That(report.Count(r => r.Result == DocumentLink.Core.Staging.ReportResult.Error), Is.EqualTo(1), "unknown id");
     }
 }
+
+public class WorksetUiTests
+{
+    [Test]
+    public void Worksets_PreviewStagesFirstMatchingRule()
+    {
+        var vm = new DocumentLink.FamilyManager.UI.WorksetsViewModel();
+        var ws = new List<DocumentLink.Core.Models.LabeledId> { new("1", "Workset1"), new("2", "Exterior"), new("3", "Doors") };
+        DocumentLink.Core.Revit.WorksetRowInfo Row(long id, string cat, string fam, string type, long wsId) =>
+            new() { TypeId = id, Category = cat, FamilyName = fam, TypeName = type, InstanceIds = new() { id * 10 }, WorksetId = wsId };
+        vm.Load(true, ws, new[] { Row(1, "Walls", "Basic Wall", "Ext 300", 1), Row(2, "Doors", "Single", "900", 1), Row(3, "Walls", "Basic Wall", "Int 100", 2) });
+        vm.Rules.Add(new DocumentLink.FamilyManager.UI.RuleRow { Categories = "Walls", Field = "Type name", Op = "contains", Value = "Ext", Workset = "Exterior" });
+        vm.Rules.Add(new DocumentLink.FamilyManager.UI.RuleRow { Categories = "Doors", Field = "Family name", Op = "contains", Value = "", Workset = "Doors" });
+        vm.Rules.Add(new DocumentLink.FamilyManager.UI.RuleRow { Field = "Type name", Op = "begins with", Value = "Int", Workset = "Missing" });
+        vm.PreviewWith((r, f) => f == "Type name" ? r.Type : f == "Family name" ? r.Family : null);
+        Assert.That(vm.Rows[0].Target, Is.EqualTo("2"));
+        Assert.That(vm.Rows[0].ByRule, Is.EqualTo("rule 1"));
+        Assert.That(vm.Rows[1].Target, Is.EqualTo("3"));
+        Assert.That(vm.Rows[2].Target, Is.EqualTo(""), "rule with a workset the model lacks stages nothing");
+        Assert.That(vm.Rules[2].Hits, Does.Contain("no workset"));
+        Assert.That(vm.PendingCount, Is.EqualTo(2));
+        Assert.That(vm.RuleSet().Rules[0].Categories, Is.EqualTo(new[] { "Walls" }));
+    }
+}
