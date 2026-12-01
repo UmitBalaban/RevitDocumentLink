@@ -7,7 +7,7 @@ namespace DocumentLink.SheetBuilder;
 /// <summary>Module 4: sheets, views on sheets, revisions, placeholders (docs/suite/10).</summary>
 public sealed class SheetBuilderModule : IModule
 {
-    private const string AssemblyName = "DocumentLink.SheetBuilder";
+    private const string AssemblyName = "Tessera.SheetBuilder";
     private PushButton? _button;
 
     public string Name => "Sheets";

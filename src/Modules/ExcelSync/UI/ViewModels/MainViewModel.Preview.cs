@@ -175,12 +175,12 @@ public partial class MainViewModel
         var dlg = new OpenFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx" };
         if (dlg.ShowDialog() != true) return;
         var file = dlg.FileName;
-        if (IsFileLocked(file)) { MessageBox.Show($"{System.IO.Path.GetFileName(file)} is open in Excel. Save and close it, then try again.", "DocumentLink"); return; }
+        if (IsFileLocked(file)) { MessageBox.Show($"{System.IO.Path.GetFileName(file)} is open in Excel. Save and close it, then try again.", "Tessera"); return; }
         await Busy("Reading workbook…", async () =>
         {
             var read = await Task.Run(() => WorkbookReader.Read(file));
             if (read.Problems.Count > 0)
-                MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "DocumentLink – preview import", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "Tessera – preview import", MessageBoxButton.OK, MessageBoxImage.Warning);
             if (read.Sheets.Count == 0) return;
             FillPreview(read.Sheets, WorkbookCulture(read.Meta), $"{System.IO.Path.GetFileName(file)} · {read.Sheets.Sum(s => s.Rows.Count):N0} rows · workbook", file);
             SelectedTabIndex = PreviewTabIndex;
@@ -211,7 +211,7 @@ public partial class MainViewModel
         {
             var (changes, docTitle) = await RevitTask.RunAsync(app =>
                 (DiffEngine.Diff(app.ActiveUIDocument.Document, sheets, culture), app.ActiveUIDocument.Document.Title));
-            if (changes.Count == 0) { MessageBox.Show("No changes – the model already matches the preview.", "DocumentLink"); return; }
+            if (changes.Count == 0) { MessageBox.Show("No changes – the model already matches the preview.", "Tessera"); return; }
             var vm = new ChangesViewModel(changes, $"{label} → {docTitle}");
             var win = new ChangesWindow { DataContext = vm, Owner = DialogOwner };
             if (win.ShowDialog() != true) { Status = "Update cancelled – nothing was changed."; return; }

@@ -77,8 +77,8 @@ public static class FamilyService
         var types = renames.Where(r => r.NewTypeName is not null)
             .Select(r => (Element: doc.GetElement(r.TypeId.ToElementId()), Name: r.NewTypeName!))
             .Where(x => x.Element is not null && x.Element.Name != x.Name).ToList();
-        TwoPass(doc, "DocumentLink: rename families", families!, "family renamed", report);
-        TwoPass(doc, "DocumentLink: rename types", types!, "type renamed", report);
+        TwoPass(doc, "Tessera: rename families", families!, "family renamed", report);
+        TwoPass(doc, "Tessera: rename types", types!, "type renamed", report);
         group.Assimilate();
         report.Add(new ReportRow("Timing", "rename", ReportResult.Ok, $"{families.Count} families, {types.Count} types {watch.Elapsed.TotalSeconds:0.0} s"));
         return report;

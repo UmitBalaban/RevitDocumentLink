@@ -212,7 +212,7 @@ public sealed partial class FamilyDocViewModel : ObservableObject
     private void Rename()
     {
         var rows = _selected.Where(r => !r.IsShared).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner, "Select family parameters (shared parameters keep their name).", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner, "Select family parameters (shared parameters keep their name).", "Tessera"); return; }
         var rule = RenameDialog.Ask(Owner, $"Rename {rows.Count} parameters", rows.Select(r => r.Name ?? "").ToList());
         if (rule is null) return;
         foreach (var r in rows) r.Name = rule.Apply(r.Name ?? "");
@@ -254,7 +254,7 @@ public sealed partial class FamilyDocViewModel : ObservableObject
             var defs = Rows.Where(r => r.State != RowState.ToDelete).Select(r => new ParamDef
             {
                 Name = r.Name ?? "", IsShared = r.IsShared, Guid = r.Guid, DataType = r.DataType ?? "", Group = r.Group ?? "",
-                IsInstance = r.IsInstance, SharedGroup = r.IsShared ? "DocumentLink" : "", Description = r.Formula ?? "",
+                IsInstance = r.IsInstance, SharedGroup = r.IsShared ? "Tessera" : "", Description = r.Formula ?? "",
             });
             ParamTableExcel.Write(dlg.FileName, defs, _owner.Lookups);
             Status = $"Exported to {dlg.FileName} (Description column = formula).";
@@ -303,9 +303,9 @@ public sealed partial class FamilyDocViewModel : ObservableObject
     {
         Revalidate();
         var pending = Rows.Where(r => r.State is RowState.ToCreate or RowState.ToDuplicate or RowState.Modified or RowState.ToDelete).ToList();
-        if (pending.Count == 0) { MessageBox.Show(Owner, Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors." : "Nothing to apply.", "DocumentLink"); return; }
+        if (pending.Count == 0) { MessageBox.Show(Owner, Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors." : "Nothing to apply.", "Tessera"); return; }
         var deletes = pending.Count(r => r.State == RowState.ToDelete);
-        if (deletes > 0 && MessageBox.Show(Owner, $"{deletes} parameters are deleted (with their formulas and associations). Continue?", "DocumentLink",
+        if (deletes > 0 && MessageBox.Show(Owner, $"{deletes} parameters are deleted (with their formulas and associations). Continue?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         var changes = pending.Select(r => r.ToChange()).ToList();
         var file = _owner.SharedFile;
@@ -350,11 +350,11 @@ public sealed partial class FamilyDocViewModel : ObservableObject
     {
         if (Nested is null) return;
         var items = NestedRows.Where(r => r.IsChanged).ToList();
-        if (items.Count == 0) { MessageBox.Show(Owner, "Nothing changed. Type or pick a host parameter in the 'Associated with' column.", "DocumentLink"); return; }
+        if (items.Count == 0) { MessageBox.Show(Owner, "Nothing changed. Type or pick a host parameter in the 'Associated with' column.", "Tessera"); return; }
         var hosts = new HashSet<string>(HostNames, StringComparer.Ordinal);
         var created = items.Where(i => i.Host.Trim().Length > 0 && !hosts.Contains(i.Host.Trim())).Select(i => i.Host.Trim()).Distinct().ToList();
         if (created.Count > 0 && MessageBox.Show(Owner, $"Create {created.Count} new host parameters ({string.Join(", ", created)}) and associate them?",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         var id = Nested.Id;
         var list = items.Select(i => (i.Name, i.Param.IsTypeParameter, i.Host.Trim(), !hosts.Contains(i.Host.Trim()), !i.Param.IsTypeParameter)).ToList();
         try
@@ -371,6 +371,6 @@ public sealed partial class FamilyDocViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner, $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner, $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

@@ -5,7 +5,7 @@ public static class Log
     private static readonly object Gate = new();
 
     public static string Folder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DocumentLink", "Logs");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tessera", "Logs");
 
     public static void Info(string message) => Write("INFO", message);
 

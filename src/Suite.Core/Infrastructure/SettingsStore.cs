@@ -34,14 +34,14 @@ public sealed class UiSettings
     public DocumentLink.Core.Families.LibrarySettings FamilyLibrary { get; set; } = new();
 }
 
-/// <summary>Loads and saves %AppData%\DocumentLink\settings.json. A broken file falls back to defaults.</summary>
+/// <summary>Loads and saves %AppData%\Tessera\settings.json. A broken file falls back to defaults.</summary>
 public static class SettingsStore
 {
     public const int MaxRecent = 5;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private static string FilePath { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DocumentLink", "settings.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tessera", "settings.json");
 
     private static UiSettings? _current;
     public static UiSettings Current => _current ??= Load();

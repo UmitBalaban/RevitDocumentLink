@@ -102,7 +102,7 @@ public sealed partial class TemplatesViewModel : ObservableObject
     {
         var r = _selected.FirstOrDefault(x => !x.IsCopy);
         if (r is null) { Status = "Select a template first."; return; }
-        if (PendingCount > 0) { MessageBox.Show(_owner(), "Apply or revert the staged changes first – Revit's dialog edits the model directly.", "DocumentLink"); return; }
+        if (PendingCount > 0) { MessageBox.Show(_owner(), "Apply or revert the staged changes first – Revit's dialog edits the model directly.", "Tessera"); return; }
         try { Clipboard.SetText(r.Name ?? ""); } catch (Exception ex) { Log.Error("Clipboard copy failed", ex); }
         try
         {
@@ -213,11 +213,11 @@ public sealed partial class TemplatesViewModel : ObservableObject
     {
         Revalidate();
         var pending = Rows.Where(r => r.State is RowState.ToDuplicate or RowState.Modified or RowState.ToDelete).ToList();
-        if (pending.Count == 0) { MessageBox.Show(_owner(), "Nothing to apply.", "DocumentLink"); return; }
+        if (pending.Count == 0) { MessageBox.Show(_owner(), "Nothing to apply.", "Tessera"); return; }
         var usedDeletes = pending.Where(r => r.State == RowState.ToDelete && r.UsedBy > 0).ToList();
         if (usedDeletes.Count > 0 && MessageBox.Show(_owner(),
                 $"{usedDeletes.Count} templates to delete are used by {usedDeletes.Sum(r => r.UsedBy)} views. Those views keep their current settings, without a template. Continue?",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         var items = pending.Select(r => (r.Info.Id, r.IsCopy || r.State == RowState.Modified ? r.Name : null, r.State == RowState.ToDelete, r.IsCopy)).ToList();
         try
         {
@@ -315,9 +315,9 @@ public sealed partial class TemplatesViewModel : ObservableObject
         if (Source is null) return;
         var keys = Settings.Where(s => s.IsChecked && s.Item.Copyable).Select(s => s.Item.Key).ToList();
         var dest = Destinations.Where(d => d.IsChecked && d.Item.Id != Source.Id).Select(d => d.Item).ToList();
-        if (keys.Count == 0 || dest.Count == 0) { MessageBox.Show(_owner(), "Tick at least one setting and one destination template.", "DocumentLink"); return; }
+        if (keys.Count == 0 || dest.Count == 0) { MessageBox.Show(_owner(), "Tick at least one setting and one destination template.", "Tessera"); return; }
         if (MessageBox.Show(_owner(), $"Copy {keys.Count} settings from '{Source.Name}' to {dest.Count} templates?\n\nOne Undo step. Settings a destination doesn't have are reported, not forced.",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         var src = Source.Id;
         var ids = dest.Select(d => d.Id).ToList();
         var options = Options();
@@ -334,6 +334,6 @@ public sealed partial class TemplatesViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = TransferStatus = $"{what}: {ex.Message}";
-        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

@@ -23,7 +23,7 @@ public sealed class FormattedTable
 
 /// <summary>
 /// "Keep schedule formatting" export (Schedules tab): one protected sheet per schedule with Revit's texts, merges, fonts and colours.
-/// The file is for reading only – it has no DocumentLink metadata, so it can't be imported back.
+/// The file is for reading only – it has no Tessera metadata, so it can't be imported back.
 /// </summary>
 public static class ScheduleExcel
 {

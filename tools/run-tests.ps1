@@ -69,10 +69,10 @@ if (-not $SkipRevit) {
         foreach ($v in $Versions) {
             Write-Host "=== L2 Revit $v ===" -ForegroundColor Cyan
             $dir = Join-Path $results "R$v"
-            # The installed add-in must not load during L2: an older DocumentLink.*.dll would shadow the one under test
+            # The installed add-in must not load during L2: an older Tessera.*.dll would shadow the one under test
             # (MissingMethodException), and a rebuilt unsigned DLL makes Revit wait on its "Unsigned Add-In" dialog.
             # The manifest is parked for the run and put back afterwards; the tests load their own copies of the DLLs.
-            $addin  = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$v\DocumentLink.addin"
+            $addin  = Join-Path $env:APPDATA "Autodesk\Revit\Addins\$v\Tessera.addin"
             $parked = "$addin.l2-parked"
             if (Test-Path $addin) { Move-Item $addin $parked -Force }
             # Tests append TIMING lines here (the adapter does not put test output into the .trx).

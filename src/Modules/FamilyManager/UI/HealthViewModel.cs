@@ -161,10 +161,10 @@ public sealed partial class HealthViewModel : ObservableObject
     private async Task RunAsync()
     {
         var families = RowsView.Cast<HealthRow>().Where(r => !r.Info.IsInPlace).GroupBy(r => r.Info.FamilyId).Select(g => g.First().Info).ToList();
-        if (families.Count == 0) { MessageBox.Show(Owner?.Invoke(), "No families shown – clear the filters.", "DocumentLink"); return; }
+        if (families.Count == 0) { MessageBox.Show(Owner?.Invoke(), "No families shown – clear the filters.", "Tessera"); return; }
         _cts = new CancellationTokenSource();
         IsRunning = true;
-        var temp = Path.Combine(Path.GetTempPath(), "DocumentLink", "health");
+        var temp = Path.Combine(Path.GetTempPath(), "Tessera", "health");
         var watch = Stopwatch.StartNew();
         var done = 0;
         try
@@ -253,6 +253,6 @@ public sealed partial class HealthViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

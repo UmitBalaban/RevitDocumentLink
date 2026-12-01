@@ -4,10 +4,10 @@ using DocumentLink.Infrastructure;
 
 namespace DocumentLink;
 
-/// <summary>Module 1: Revit ⇄ Excel data round-trip (the original DocumentLink tool).</summary>
+/// <summary>Module 1: Revit ⇄ Excel data round-trip (the original Tessera tool).</summary>
 public sealed class ExcelSyncModule : IModule
 {
-    private const string AssemblyName = "DocumentLink.ExcelSync";
+    private const string AssemblyName = "Tessera.ExcelSync";
     private PushButton? _button;
 
     public string Name => "Excel Sync";

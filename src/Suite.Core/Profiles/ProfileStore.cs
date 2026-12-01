@@ -4,7 +4,7 @@ using DocumentLink.Core.Models;
 
 namespace DocumentLink.Infrastructure;
 
-/// <summary>Saves profiles as one JSON file each in %AppData%\DocumentLink\Profiles (01 §4).</summary>
+/// <summary>Saves profiles as one JSON file each in %AppData%\Tessera\Profiles (01 §4).</summary>
 public static class ProfileStore
 {
     // 01 §4 plus the characters Windows does not allow in file names
@@ -20,7 +20,7 @@ public static class ProfileStore
 
     /// <summary>Settable for tests.</summary>
     public static string Folder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DocumentLink", "Profiles");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tessera", "Profiles");
 
     /// <summary>Name rules shared by all profile stores (empty, length, characters Windows and Revit refuse); null = fine.</summary>
     public static string? CheckName(string name)
@@ -113,9 +113,9 @@ public static class ProfileStore
     {
         Profile? p;
         try { p = JsonSerializer.Deserialize<Profile>(File.ReadAllText(file), Json); }
-        catch (JsonException ex) { throw new InvalidDataException("The selected file is not a valid DocumentLink profile.", ex); }
+        catch (JsonException ex) { throw new InvalidDataException("The selected file is not a valid Tessera profile.", ex); }
         if (p is null || (p.Sources.Count == 0 && !p.AllParameters().Any()))
-            throw new InvalidDataException("The selected file is not a valid DocumentLink profile.");
+            throw new InvalidDataException("The selected file is not a valid Tessera profile.");
         if (Validate(p.Name, mustBeNew: false) is not null) p.Name = "Imported profile";
         return p;
     }

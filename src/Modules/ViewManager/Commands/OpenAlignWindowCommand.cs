@@ -18,7 +18,7 @@ public class OpenAlignWindowCommand : IExternalCommand
             var doc = commandData.Application.ActiveUIDocument?.Document;
             if (doc is null || doc.IsFamilyDocument)
             {
-                TaskDialog.Show("DocumentLink", "Open a project first.");
+                TaskDialog.Show("Tessera", "Open a project first.");
                 return Result.Cancelled;
             }
             if (_window is { IsLoaded: true })

@@ -14,7 +14,7 @@ public partial class ParamWindow : Window
     {
         InitializeComponent();
         ThemeManager.Register(this);
-        Title = $"DocumentLink {AddinInfo.Version} – Parameters (Revit {AddinInfo.RevitVersion})";
+        Title = $"Tessera {AddinInfo.Version} – Parameters (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Parameters · {AddinInfo.Version}";
         _vm.Owner = () => this;
         _vm.RowAdded += row =>
@@ -111,12 +111,12 @@ public partial class ParamWindow : Window
     {
         if (_vm.Transfer.IsRunning)
         {
-            MessageBox.Show(this, "A transfer is running. Press Cancel and wait for the current family to finish.", "DocumentLink");
+            MessageBox.Show(this, "A transfer is running. Press Cancel and wait for the current family to finish.", "Tessera");
             return;
         }
         var pending = _vm.PendingCount + _vm.SharedFileEditor.PendingCount + _vm.FamilyDoc.PendingCount;
         if (pending > 0 &&
-            MessageBox.Show(this, $"{pending} staged changes are not applied / saved. Close anyway?", "DocumentLink",
+            MessageBox.Show(this, $"{pending} staged changes are not applied / saved. Close anyway?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

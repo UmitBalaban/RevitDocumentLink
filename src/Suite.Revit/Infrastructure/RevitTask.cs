@@ -13,7 +13,15 @@ public static class RevitTask
     private static readonly ConcurrentQueue<Action<UIApplication>> Queue = new();
 
     /// <summary>False outside a running add-in (e.g. a window built in a test): windows then skip loading.</summary>
-    public static bool IsReady => _event is not null;
+    public static bool IsReady => _event is not null || _inline is not null;
+
+    private static UIApplication? _inline;
+
+    /// <summary>
+    /// Tests and the guide screenshots only: run work at once on the calling (API) thread instead of through the
+    /// ExternalEvent, so a window built in a test loads real data. Pass null to switch it off.
+    /// </summary>
+    public static void RunInline(UIApplication? app) => _inline = app;
 
     /// <summary>Must be called from IExternalApplication.OnStartup (API context).</summary>
     public static void Initialize()
@@ -23,6 +31,11 @@ public static class RevitTask
 
     public static Task<T> RunAsync<T>(Func<UIApplication, T> func)
     {
+        if (_inline is { } now)
+        {
+            try { return Task.FromResult(func(now)); }
+            catch (Exception ex) { return Task.FromException<T>(ex); }
+        }
         if (_event is null) throw new InvalidOperationException("RevitTask not initialized.");
         var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         Queue.Enqueue(app =>

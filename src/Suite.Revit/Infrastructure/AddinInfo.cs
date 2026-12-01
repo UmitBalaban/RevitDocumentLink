@@ -3,7 +3,7 @@ namespace DocumentLink.Infrastructure;
 /// <summary>Version facts shown in window titles, tooltips and the log. All suite assemblies share one &lt;Version&gt;.</summary>
 public static class AddinInfo
 {
-    public const string ProductName = "DocumentLink";
+    public const string ProductName = "Tessera";
 
     /// <summary>Add-in version (from &lt;Version&gt; in src/Directory.Build.props), e.g. "0.7.0".</summary>
     public static string Version { get; } = typeof(AddinInfo).Assembly.GetName().Version?.ToString(3) ?? "?";

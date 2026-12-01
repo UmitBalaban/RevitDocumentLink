@@ -89,9 +89,9 @@ public sealed partial class AlignViewModel : ObservableObject
     [RelayCommand]
     private async Task AlignAsync()
     {
-        if (Reference is null) { MessageBox.Show(Owner?.Invoke(), "Pick the reference sheet and viewport.", "DocumentLink"); return; }
+        if (Reference is null) { MessageBox.Show(Owner?.Invoke(), "Pick the reference sheet and viewport.", "Tessera"); return; }
         var ids = Targets.Where(t => t.IsChecked && t.Item.Id != Reference.Id).Select(t => t.Item.Id).ToList();
-        if (ids.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Tick the viewports to align.", "DocumentLink"); return; }
+        if (ids.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Tick the viewports to align.", "Tessera"); return; }
         var (refId, byModel, scope) = (Reference.Id, ByModel, ApplyScopeBox);
         try
         {
@@ -107,6 +107,6 @@ public sealed partial class AlignViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

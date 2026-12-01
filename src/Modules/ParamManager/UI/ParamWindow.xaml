@@ -2,7 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:DocumentLink.ParamManager.UI"
-        Title="DocumentLink – Parameters" Width="1240" Height="760" MinWidth="960" MinHeight="560"
+        xmlns:ui="clr-namespace:DocumentLink.UI;assembly=Tessera.UI"
+        Title="Tessera – Parameters" Width="1240" Height="760" MinWidth="960" MinHeight="560"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="12">
     <WindowChrome.WindowChrome>
@@ -13,9 +14,9 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <!-- Index 0 is swapped between Colors.Light / Colors.Dark by ThemeManager -->
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Grid.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Grid.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
 
@@ -48,6 +49,7 @@
                         <Button x:Name="MaximizeButton" Style="{StaticResource CaptionButton}" Content="&#xE922;" Click="Maximize_Click"/>
                         <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" FontFamily="{StaticResource Glyphs}" FontSize="10" Click="Close_Click" ToolTip="Close"/>
                     </StackPanel>
+                    <ui:HelpButton DockPanel.Dock="Right" Section="parameters"/>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0" WindowChrome.IsHitTestVisibleInChrome="True">
                         <TextBlock Text="Shared parameter file" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                         <TextBox Width="300" Text="{Binding SharedFile, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding SharedFile}"/>

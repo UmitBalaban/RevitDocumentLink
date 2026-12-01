@@ -139,7 +139,7 @@ public sealed partial class SheetViewsViewModel : ObservableObject
     [RelayCommand]
     private void AddViews()
     {
-        if (_selected.Count == 0) { MessageBox.Show(_owner(), "Select the sheet(s) to add views to.", "DocumentLink"); return; }
+        if (_selected.Count == 0) { MessageBox.Show(_owner(), "Select the sheet(s) to add views to.", "Tessera"); return; }
         var ids = ViewPickerDialog.Ask(_owner(), _selected.Count == 1 ? $"Add views to {_selected[0].Number}" : $"Add views to {_selected.Count} sheets",
             _views.Values.ToList(), PlacedOn());
         if (ids is null || ids.Count == 0) return;
@@ -231,11 +231,11 @@ public sealed partial class SheetViewsViewModel : ObservableObject
         var go = changed.Except(blocked).ToList();
         if (go.Count == 0)
         {
-            MessageBox.Show(_owner(), blocked.Count > 0 ? "Nothing to apply – the changed sheets have conflicts (see the Error column)." : "Nothing to apply.", "DocumentLink");
+            MessageBox.Show(_owner(), blocked.Count > 0 ? "Nothing to apply – the changed sheets have conflicts (see the Error column)." : "Nothing to apply.", "Tessera");
             return;
         }
         if (blocked.Count > 0 && MessageBox.Show(_owner(), $"{blocked.Count} sheets have conflicts and are skipped:\n{string.Join("\n", blocked.Take(10).Select(b => $"{b.Number}: {b.Error}"))}\n\nApply the other {go.Count} sheets?",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
 
         long.TryParse(LayoutSheet, out var layout);
         var changes = go.Select(r => new SheetViewsChange
@@ -261,6 +261,6 @@ public sealed partial class SheetViewsViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

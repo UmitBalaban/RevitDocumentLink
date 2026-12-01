@@ -738,7 +738,7 @@ public partial class MainViewModel : ObservableObject
     {
         var dlg = new SaveFileDialog { Filter = "Excel workbook (*.xlsx)|*.xlsx", FileName = "Project Standards.xlsx", Title = "Export project standards" };
         if (dlg.ShowDialog() != true) return;
-        if (IsFileLocked(dlg.FileName)) { MessageBox.Show($"{Path.GetFileName(dlg.FileName)} is open in another program. Close it and try again.", "DocumentLink"); return; }
+        if (IsFileLocked(dlg.FileName)) { MessageBox.Show($"{Path.GetFileName(dlg.FileName)} is open in another program. Close it and try again.", "Tessera"); return; }
         await Busy("Reading project standards…", async () =>
         {
             var (rows, patterns, materials, types) = await RevitTask.RunAsync(app =>
@@ -774,7 +774,7 @@ public partial class MainViewModel : ObservableObject
             if (hasObjects) { var (r, p) = ObjectStyleTable.FromGrid(GridExcel.Read(dlg.FileName, ObjectStyleTable.Sheet)); rows = r; problems.AddRange(p); }
             if (hasLines) { var (r, p) = LineStyleTable.FromGrid(GridExcel.Read(dlg.FileName, LineStyleTable.Sheet)); lines = r; problems.AddRange(p); }
         }
-        catch (Exception ex) { MessageBox.Show($"This is not a project standards workbook from DocumentLink:\n{ex.Message}", "DocumentLink"); return; }
+        catch (Exception ex) { MessageBox.Show($"This is not a project standards workbook from Tessera:\n{ex.Message}", "Tessera"); return; }
         var created = lines.Count(l => l.Id == 0);
         if (ChoiceDialog.Ask(DialogOwner, "Import project standards",
                 $"{rows.Count} object styles and {lines.Count} line styles read{(created > 0 ? $" ({created} without Id: created when missing)" : "")}" +
@@ -911,7 +911,7 @@ public partial class MainViewModel : ObservableObject
         var dir = Path.GetDirectoryName(path);
         if (!Path.IsPathRooted(path) || string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
         {
-            MessageBox.Show("Please choose an existing folder for the workbook (Browse…).", "DocumentLink");
+            MessageBox.Show("Please choose an existing folder for the workbook (Browse…).", "Tessera");
             return;
         }
         if (!CheckExportable()) return;
@@ -927,7 +927,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (!Categories.Any(c => c.IsChecked))
         {
-            MessageBox.Show("Please select at least one category.", "DocumentLink");
+            MessageBox.Show("Please select at least one category.", "Tessera");
             return false;
         }
         return true;
@@ -1010,7 +1010,7 @@ public partial class MainViewModel : ObservableObject
     private async Task RunFormattedScheduleExportAsync(string path)
     {
         var ids = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList();
-        if (ids.Count == 0) { MessageBox.Show("Check at least one schedule.", "DocumentLink"); return; }
+        if (ids.Count == 0) { MessageBox.Show("Check at least one schedule.", "Tessera"); return; }
         await Busy("Reading schedules…", async () =>
         {
             var tables = await RevitTask.RunAsync(app => ids.Select(id => ScheduleTables.Read(app.ActiveUIDocument.Document, id)).ToList());
@@ -1026,7 +1026,7 @@ public partial class MainViewModel : ObservableObject
     private async Task RunFormattedPanelExportAsync(string path)
     {
         var ids = Categories.Where(c => c.IsChecked).Select(c => c.Item.Id).ToList();
-        if (ids.Count == 0) { MessageBox.Show("Check at least one panel.", "DocumentLink"); return; }
+        if (ids.Count == 0) { MessageBox.Show("Check at least one panel.", "Tessera"); return; }
         await Busy("Reading panel schedules…", async () =>
         {
             var tables = await RevitTask.RunAsync(app => ids.Select(id => PanelSource.ReadFormatted(app.ActiveUIDocument.Document, id)).ToList());
@@ -1043,7 +1043,7 @@ public partial class MainViewModel : ObservableObject
         SaveExportOptions();
         if (IsFileLocked(path))
         {
-            MessageBox.Show($"{Path.GetFileName(path)} is open in another program (Excel?). Close it and export again.", "DocumentLink");
+            MessageBox.Show($"{Path.GetFileName(path)} is open in another program (Excel?). Close it and export again.", "Tessera");
             return;
         }
         if (Tab == SourceTab.Schedules && KeepScheduleFormatting) { await RunFormattedScheduleExportAsync(path); return; }
@@ -1072,7 +1072,7 @@ public partial class MainViewModel : ObservableObject
                     };
                     return (p, o);
                 });
-                if (plan.Count == 0) { MessageBox.Show("No elements to export in this scope.", "DocumentLink"); return; }
+                if (plan.Count == 0) { MessageBox.Show("No elements to export in this scope.", "Tessera"); return; }
 
                 var replace = true;
                 var clashes = await Task.Run(() => WorkbookWriter.Conflicts(path, plan.Select(p => p.Name)));
@@ -1148,7 +1148,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (!File.Exists(file))
         {
-            MessageBox.Show($"The file no longer exists:{Environment.NewLine}{file}", "DocumentLink");
+            MessageBox.Show($"The file no longer exists:{Environment.NewLine}{file}", "Tessera");
             SettingsStore.Current.RecentFiles.RemoveAll(r => string.Equals(r.Path, file, StringComparison.OrdinalIgnoreCase));
             SettingsStore.Save();
             return;
@@ -1156,7 +1156,7 @@ public partial class MainViewModel : ObservableObject
 
         if (IsFileLocked(file))
         {
-            MessageBox.Show($"{Path.GetFileName(file)} is open in Excel. Save and close it, then import again.", "DocumentLink");
+            MessageBox.Show($"{Path.GetFileName(file)} is open in Excel. Save and close it, then import again.", "Tessera");
             return;
         }
 
@@ -1171,7 +1171,7 @@ public partial class MainViewModel : ObservableObject
                 {
                     SettingsStore.AddRecent(file);
                     if (read.Problems.Count > 0)
-                        MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "DocumentLink – import",
+                        MessageBox.Show(string.Join(Environment.NewLine + Environment.NewLine, read.Problems), "Tessera – import",
                             MessageBoxButton.OK, MessageBoxImage.Warning);
                     if (read.Sheets.Count == 0) return;
                 }
@@ -1196,7 +1196,7 @@ public partial class MainViewModel : ObservableObject
                 }
                 firstPass = false;
 
-                if (changes.Count == 0) { MessageBox.Show("No changes found – the model already matches the workbook.", "DocumentLink"); return; }
+                if (changes.Count == 0) { MessageBox.Show("No changes found – the model already matches the workbook.", "Tessera"); return; }
 
                 var vm = new ChangesViewModel(changes, $"{Path.GetFileName(file)} → {docTitle}");
                 var win = new ChangesWindow { DataContext = vm, Owner = DialogOwner };
@@ -1354,14 +1354,14 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task ImportProfileAsync()
     {
-        var dlg = new OpenFileDialog { Filter = "DocumentLink profile (*.json)|*.json", Title = "Import profile" };
+        var dlg = new OpenFileDialog { Filter = "Tessera profile (*.json)|*.json", Title = "Import profile" };
         if (dlg.ShowDialog() != true) return;
 
         Profile p;
         try { p = ProfileStore.Import(dlg.FileName); }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(ex.Message, "DocumentLink");
+            MessageBox.Show(ex.Message, "Tessera");
             return;
         }
 
@@ -1386,7 +1386,7 @@ public partial class MainViewModel : ObservableObject
         if (CurrentProfile is null) return;
         var dlg = new SaveFileDialog
         {
-            Filter = "DocumentLink profile (*.json)|*.json",
+            Filter = "Tessera profile (*.json)|*.json",
             FileName = CurrentProfile.Name + ".json",
             Title = "Export profile",
         };
@@ -1509,7 +1509,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             Log.Error("Operation failed", ex);
-            MessageBox.Show(ex.Message, "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(ex.Message, "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
         }
         finally
         {

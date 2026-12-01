@@ -7,7 +7,7 @@ namespace DocumentLink.ParamManager;
 /// <summary>Module 4: project / shared parameters (docs/suite/30).</summary>
 public sealed class ParamManagerModule : IModule
 {
-    private const string AssemblyName = "DocumentLink.ParamManager";
+    private const string AssemblyName = "Tessera.ParamManager";
     private PushButton? _button;
 
     public string Name => "Parameters";

@@ -14,12 +14,12 @@ public static class SharedFileService
     /// <summary>
     /// Spec ForgeTypeId → DATATYPE token as Revit writes it in shared parameter files (e.g. string → TEXT).
     /// Learned once per Revit version by letting Revit write one definition per spec into a temporary file,
-    /// then cached in %AppData%\DocumentLink\spec-tokens-R&lt;ver&gt;.json.
+    /// then cached in %AppData%\Tessera\spec-tokens-R&lt;ver&gt;.json.
     /// </summary>
     public static Dictionary<string, string> SpecTokens(Application app)
     {
         if (_tokens is not null) return _tokens;
-        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DocumentLink",
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tessera",
             $"spec-tokens-R{AddinInfo.RevitVersion}.json");
         try
         {

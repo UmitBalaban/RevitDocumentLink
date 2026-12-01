@@ -242,7 +242,7 @@ public sealed partial class ViewsViewModel : ObservableObject
     public async Task SetColumnsAsync(IReadOnlyList<string> columns)
     {
         if (columns.SequenceEqual(_columns)) return;
-        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the views; {PendingCount} staged changes are lost. Continue?", "DocumentLink",
+        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the views; {PendingCount} staged changes are lost. Continue?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _columns = columns.ToList();
         RememberedColumns.Clear();
@@ -540,7 +540,7 @@ public sealed partial class ViewsViewModel : ObservableObject
     private async Task AddToSetAsync()
     {
         var rows = _selected.Where(r => !r.IsCopy).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select views first.", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select views first.", "Tessera"); return; }
         var name = ChoiceDialog.AskText(Owner?.Invoke(), "Add to set", $"Set name for {rows.Count} views (existing: {string.Join(", ", _sets.Where(s => s.Kind != NamedSet.SheetKind).Select(s => s.Name))}). A new name creates the set.",
             SetFilter != AnySet ? SetFilter : "", "Add", s => s.Trim().Length == 0 ? "Enter a name." : null);
         if (name is null) return;
@@ -553,7 +553,7 @@ public sealed partial class ViewsViewModel : ObservableObject
     private async Task RemoveFromSetAsync()
     {
         var set = ViewSet(SetFilter);
-        if (set is null) { MessageBox.Show(Owner?.Invoke(), "Choose the set in the set filter first.", "DocumentLink"); return; }
+        if (set is null) { MessageBox.Show(Owner?.Invoke(), "Choose the set in the set filter first.", "Tessera"); return; }
         foreach (var r in _selected) set.UniqueIds.Remove(r.Info.UniqueId);
         await SaveSetsAsync($"{_selected.Count} views removed from '{set.Name}'.");
     }
@@ -563,7 +563,7 @@ public sealed partial class ViewsViewModel : ObservableObject
     {
         var set = ViewSet(SetFilter);
         if (set is null) return;
-        if (MessageBox.Show(Owner?.Invoke(), $"Delete the set '{set.Name}'? The views stay.", "DocumentLink", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(Owner?.Invoke(), $"Delete the set '{set.Name}'? The views stay.", "Tessera", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         _sets.Remove(set);
         await SaveSetsAsync($"Set '{set.Name}' deleted.");
     }
@@ -598,12 +598,12 @@ public sealed partial class ViewsViewModel : ObservableObject
         var pending = Rows.Where(r => r.State is RowState.ToCreate or RowState.ToDuplicate or RowState.Modified or RowState.ToDelete).ToList();
         if (pending.Count == 0)
         {
-            MessageBox.Show(Owner?.Invoke(), Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors (see the ! column)." : "Nothing to apply.", "DocumentLink");
+            MessageBox.Show(Owner?.Invoke(), Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors (see the ! column)." : "Nothing to apply.", "Tessera");
             return;
         }
         var deletes = pending.Count(r => r.State == RowState.ToDelete);
         if (deletes > 0 && MessageBox.Show(Owner?.Invoke(), $"{deletes} views are DELETED (with their annotations; dependents too). Continue?\n\nEverything is one Undo step.",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
 
         var changes = pending.Select(r => r.ToChange()).ToList();
         IsBusy = true;
@@ -624,6 +624,6 @@ public sealed partial class ViewsViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

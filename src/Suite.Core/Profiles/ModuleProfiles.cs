@@ -26,14 +26,14 @@ public sealed class ModuleProfile
     public override string ToString() => Name;
 }
 
-/// <summary>One JSON file per profile in %AppData%\DocumentLink\Profiles\Modules\&lt;module&gt;; import / export to any folder (e.g. a team share).</summary>
+/// <summary>One JSON file per profile in %AppData%\Tessera\Profiles\Modules\&lt;module&gt;; import / export to any folder (e.g. a team share).</summary>
 public static class ModuleProfileStore
 {
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     /// <summary>Settable for tests.</summary>
     public static string Folder { get; set; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DocumentLink", "Profiles", "Modules");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Tessera", "Profiles", "Modules");
 
     private static string Dir(string module) => Path.Combine(Folder, module);
     private static string PathFor(string module, string name) => Path.Combine(Dir(module), name + ".json");
@@ -86,8 +86,8 @@ public static class ModuleProfileStore
     {
         ModuleProfile? p;
         try { p = JsonSerializer.Deserialize<ModuleProfile>(File.ReadAllText(file), Json); }
-        catch (JsonException ex) { throw new InvalidDataException("The selected file is not a DocumentLink profile.", ex); }
-        if (p is null || p.Module.Length == 0) throw new InvalidDataException("The selected file is not a DocumentLink profile.");
+        catch (JsonException ex) { throw new InvalidDataException("The selected file is not a Tessera profile.", ex); }
+        if (p is null || p.Module.Length == 0) throw new InvalidDataException("The selected file is not a Tessera profile.");
         if (p.Module != module) throw new InvalidDataException($"This profile is for the {p.Module} window, not {module}.");
         if (ProfileStore.CheckName(p.Name) is not null) p.Name = Path.GetFileNameWithoutExtension(file);
         if (ProfileStore.CheckName(p.Name) is not null) p.Name = "Imported profile";

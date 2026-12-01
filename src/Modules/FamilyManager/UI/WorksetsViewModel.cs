@@ -264,7 +264,7 @@ public sealed partial class WorksetsViewModel : ObservableObject
     private async Task RenameWorksetAsync()
     {
         var ws = Worksets.FirstOrDefault(w => w.Id == BatchTarget);
-        if (ws is null) { MessageBox.Show(Owner?.Invoke(), "Choose the workset in the list next to 'Set workset' first.", "DocumentLink"); return; }
+        if (ws is null) { MessageBox.Show(Owner?.Invoke(), "Choose the workset in the list next to 'Set workset' first.", "Tessera"); return; }
         var name = ChoiceDialog.AskText(Owner?.Invoke(), "Rename workset", $"New name for '{ws.Label}':", ws.Label, "Rename",
             s => s.Trim().Length == 0 ? "Enter a name." : s.Trim() != ws.Label && WorksetNames.Contains(s.Trim()) ? "A workset with this name exists." : null);
         if (name is null || name.Trim() == ws.Label) return;
@@ -282,7 +282,7 @@ public sealed partial class WorksetsViewModel : ObservableObject
     private async Task ApplyAsync()
     {
         var moves = Rows.Where(r => r.IsChanged).Select(r => (r.Info, long.Parse(r.Target))).ToList();
-        if (moves.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Nothing to apply – run Preview or set worksets first.", "DocumentLink"); return; }
+        if (moves.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Nothing to apply – run Preview or set worksets first.", "Tessera"); return; }
         try
         {
             var report = await RevitTask.RunAsync(app => WorksetService.Apply(app.ActiveUIDocument.Document, moves));
@@ -319,6 +319,6 @@ public sealed partial class WorksetsViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

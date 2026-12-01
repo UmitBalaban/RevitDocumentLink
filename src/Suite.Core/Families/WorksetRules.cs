@@ -67,9 +67,9 @@ public sealed class WorksetRuleSet
         {
             var set = JsonSerializer.Deserialize<WorksetRuleSet>(File.ReadAllText(path), Json);
             if (set is null || set.Rules.Any(r => r.Workset.Length == 0 || !RuleOp.All.Contains(r.Op)))
-                throw new InvalidDataException("The file is not a DocumentLink workset rule set.");
+                throw new InvalidDataException("The file is not a Tessera workset rule set.");
             return set;
         }
-        catch (JsonException ex) { throw new InvalidDataException("The file is not a DocumentLink workset rule set.", ex); }
+        catch (JsonException ex) { throw new InvalidDataException("The file is not a Tessera workset rule set.", ex); }
     }
 }

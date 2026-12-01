@@ -35,7 +35,7 @@ public partial class FamilyWindow : Window
     {
         InitializeComponent();
         ThemeManager.Register(this);
-        Title = $"DocumentLink {AddinInfo.Version} – Families (Revit {AddinInfo.RevitVersion})";
+        Title = $"Tessera {AddinInfo.Version} – Families (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Families · {AddinInfo.Version}";
         _vm.Rename.Owner = () => this;
         _vm.Worksets.Owner = () => this;
@@ -95,11 +95,11 @@ public partial class FamilyWindow : Window
     {
         if (_vm.IsRunning)
         {
-            MessageBox.Show(this, "A library export or import is running. Press Cancel and wait for the current family to finish.", "DocumentLink");
+            MessageBox.Show(this, "A library export or import is running. Press Cancel and wait for the current family to finish.", "Tessera");
             return;
         }
         if (_vm.PendingCount > 0 &&
-            MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+            MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

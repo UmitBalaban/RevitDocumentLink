@@ -7,7 +7,7 @@ namespace DocumentLink.ViewManager;
 /// <summary>Module 3: views, view templates, template transfer, view range, align views (docs/suite/20).</summary>
 public sealed class ViewManagerModule : IModule
 {
-    private const string AssemblyName = "DocumentLink.ViewManager";
+    private const string AssemblyName = "Tessera.ViewManager";
     private PushButton? _button;
     private PushButton? _align;
 

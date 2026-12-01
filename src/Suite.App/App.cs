@@ -4,7 +4,7 @@ using DocumentLink.Infrastructure;
 
 namespace DocumentLink;
 
-/// <summary>Revit entry point: hosts the ExternalEvent used by RevitTask and lets every module build its panel on the DocumentLink tab.</summary>
+/// <summary>Revit entry point: hosts the ExternalEvent used by RevitTask and lets every module build its panel on the Tessera tab.</summary>
 public class App : IExternalApplication
 {
     public const string TabName = AddinInfo.ProductName;
@@ -16,6 +16,7 @@ public class App : IExternalApplication
     {
         try
         {
+            AppFolders.MigrateOldFolder(); // DocumentLink -> Tessera (1.0): keep settings, profiles and logs
             RevitTask.Initialize();
             var dark = Compat.IsDarkTheme();
             UI.ThemeManager.SetRevitTheme(dark);
@@ -34,7 +35,7 @@ public class App : IExternalApplication
 #if !REVIT2023
             application.ThemeChanged += OnThemeChanged;
 #endif
-            Log.Info($"DocumentLink {AddinInfo.Version} started (build for Revit {AddinInfo.RevitVersion}, running in Revit {application.ControlledApplication.VersionNumber}); modules: {string.Join(", ", Modules.Select(m => m.Name))}");
+            Log.Info($"Tessera {AddinInfo.Version} started (build for Revit {AddinInfo.RevitVersion}, running in Revit {application.ControlledApplication.VersionNumber}); modules: {string.Join(", ", Modules.Select(m => m.Name))}");
             return Result.Succeeded;
         }
         catch (Exception ex)

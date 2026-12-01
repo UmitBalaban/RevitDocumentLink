@@ -1,7 +1,7 @@
 <Window x:Class="DocumentLink.ViewManager.UI.AlignWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="DocumentLink – Align Views" Width="820" Height="680" MinWidth="640" MinHeight="480"
+        Title="Tessera – Align Views" Width="820" Height="680" MinWidth="640" MinHeight="480"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}" FontFamily="Segoe UI" FontSize="12">
     <WindowChrome.WindowChrome>
@@ -10,8 +10,8 @@
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Theme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </Window.Resources>

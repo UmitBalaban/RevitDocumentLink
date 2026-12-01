@@ -1,15 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The Revit entry point (DocumentLink.dll) and the single DocumentLink.addin. Deploys the whole suite. -->
+  <!-- The Revit entry point (Tessera.dll) and the single Tessera.addin. Deploys the whole suite. -->
   <Import Project="..\Revit.props" />
   <PropertyGroup>
     <RootNamespace>DocumentLink</RootNamespace>
-    <AssemblyName>DocumentLink</AssemblyName>
+    <AssemblyName>Tessera</AssemblyName>
     <UseWPF>true</UseWPF>
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <DeployToRevit Condition="'$(DeployToRevit)' == ''">true</DeployToRevit>
   </PropertyGroup>
   <ItemGroup>
-    <None Update="DocumentLink.addin" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Tessera.addin" CopyToOutputDirectory="PreserveNewest" />
+    <!-- User guide (HTML + screenshots) next to the DLLs: Tessera\Help\ -->
+    <None Include="..\..\docs\guide\**\*" Exclude="..\..\docs\guide\**\*.pdf" Link="Help\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Suite.Core\Suite.Core.csproj" />
@@ -30,7 +32,19 @@
     <ItemGroup>
       <DeployFiles Include="$(TargetDir)**\*.*" Exclude="$(TargetDir)**\*.addin" />
     </ItemGroup>
-    <Copy SourceFiles="$(TargetDir)DocumentLink.addin" DestinationFolder="$(AddinRoot)" />
-    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(AddinRoot)\DocumentLink\%(RecursiveDir)" SkipUnchangedFiles="true" />
+    <!-- Before 1.0 the add-in was DocumentLink: remove its manifest and folder so Revit does not load both. -->
+    <Delete Files="$(AddinRoot)\DocumentLink.addin;$(AddinRoot)\DocumentLink.addin.l2-parked" ContinueOnError="true" />
+    <RemoveDir Directories="$(AddinRoot)\DocumentLink" ContinueOnError="true" />
+    <Copy SourceFiles="$(TargetDir)Tessera.addin" DestinationFolder="$(AddinRoot)" />
+    <Copy SourceFiles="@(DeployFiles)" DestinationFolder="$(AddinRoot)\Tessera\%(RecursiveDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+  <!-- Release package: dist\Tessera-<version>\<year>\ (Tessera.addin + Tessera\*.dll), one per Revit version. -->
+  <Target Name="PackageRelease" AfterTargets="Build" Condition="'$(PackageDir)' != ''">
+    <ItemGroup>
+      <PackFiles Include="$(TargetDir)**\*.*" Exclude="$(TargetDir)**\*.addin;$(TargetDir)**\*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetDir)Tessera.addin" DestinationFolder="$(PackageDir)\$(RevitVersion)" />
+    <Copy SourceFiles="@(PackFiles)" DestinationFolder="$(PackageDir)\$(RevitVersion)\Tessera\%(RecursiveDir)" />
   </Target>
 </Project>

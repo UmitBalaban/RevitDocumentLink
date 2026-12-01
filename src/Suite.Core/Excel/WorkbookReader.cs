@@ -11,7 +11,7 @@ public sealed class ReadResult
     public Dictionary<string, string> Meta { get; } = new();
 }
 
-/// <summary>Reads a DocumentLink workbook back into SheetData with structure validation. No Revit dependency.</summary>
+/// <summary>Reads a Tessera workbook back into SheetData with structure validation. No Revit dependency.</summary>
 public static class WorkbookReader
 {
     public static ReadResult Read(string path)
@@ -25,7 +25,7 @@ public static class WorkbookReader
 
         if (!result.Meta.TryGetValue("format", out var fmt) || fmt != FormatVersion)
         {
-            result.Problems.Add("This workbook was not created by DocumentLink (or was created by an incompatible version).");
+            result.Problems.Add("This workbook was not created by Tessera (or was created by an incompatible version).");
             return result;
         }
 

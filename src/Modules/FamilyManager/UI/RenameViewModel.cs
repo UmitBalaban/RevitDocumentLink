@@ -322,7 +322,7 @@ public sealed partial class RenameViewModel : ObservableObject
         var pending = Rows.Where(r => r.State == RowState.Modified).ToList();
         if (pending.Count == 0)
         {
-            MessageBox.Show(Owner?.Invoke(), Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors (see the ! column)." : "Nothing to apply.", "DocumentLink");
+            MessageBox.Show(Owner?.Invoke(), Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors (see the ! column)." : "Nothing to apply.", "Tessera");
             return;
         }
         var renames = pending.Select(r => r.ToRename()).ToList();
@@ -361,6 +361,6 @@ public sealed partial class RenameViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

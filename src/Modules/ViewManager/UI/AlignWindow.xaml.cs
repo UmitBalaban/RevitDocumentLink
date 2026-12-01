@@ -12,7 +12,7 @@ public partial class AlignWindow : Window
     {
         InitializeComponent();
         ThemeManager.Register(this);
-        Title = $"DocumentLink {AddinInfo.Version} – Align Views (Revit {AddinInfo.RevitVersion})";
+        Title = $"Tessera {AddinInfo.Version} – Align Views (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Align Views · {AddinInfo.Version}";
         _vm.Owner = () => this;
         DataContext = _vm;

@@ -398,7 +398,7 @@ public sealed partial class ParamViewModel : ObservableObject
         var rows = _selected.Where(r => r.IsNew).ToList();
         if (rows.Count == 0)
         {
-            MessageBox.Show(Owner?.Invoke(), "Select new parameters to rename. Existing project parameters can't be renamed here.", "DocumentLink");
+            MessageBox.Show(Owner?.Invoke(), "Select new parameters to rename. Existing project parameters can't be renamed here.", "Tessera");
             return;
         }
         var rule = RenameDialog.Ask(Owner?.Invoke(), $"Rename {rows.Count} parameters", rows.Select(r => r.Name ?? "").ToList());
@@ -472,7 +472,7 @@ public sealed partial class ParamViewModel : ObservableObject
         var blocked = Rows.Count(r => r.State == RowState.Error);
         if (pending.Count == 0)
         {
-            MessageBox.Show(Owner?.Invoke(), blocked > 0 ? $"Nothing to apply – {blocked} rows have errors (see the ! column)." : "Nothing to apply.", "DocumentLink");
+            MessageBox.Show(Owner?.Invoke(), blocked > 0 ? $"Nothing to apply – {blocked} rows have errors (see the ! column)." : "Nothing to apply.", "Tessera");
             return;
         }
         var deletes = pending.Count(r => r.State == RowState.ToDelete);
@@ -483,7 +483,7 @@ public sealed partial class ParamViewModel : ObservableObject
                       (rebinds > 0 ? $"\n• {rebinds} existing parameters are re-bound (categories / instance-type / group)." : "") +
                       (deletes > 0 ? $"\n• {deletes} parameters are DELETED with all their values." : "") +
                       "\n\nEverything is one Undo step in Revit.";
-            if (MessageBox.Show(Owner?.Invoke(), msg, "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+            if (MessageBox.Show(Owner?.Invoke(), msg, "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         }
 
         var changes = pending.Select(r => new ParamChange { Def = r.ToDef(), ExistingId = r.ExistingId, Original = r.Original, Delete = r.State == RowState.ToDelete }).ToList();
@@ -518,6 +518,6 @@ public sealed partial class ParamViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

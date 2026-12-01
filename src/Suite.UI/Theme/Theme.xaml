@@ -5,7 +5,7 @@
         UI/ThemeManager), so every colour here is a DynamicResource.
     -->
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Glyphs.xaml"/>
+        <ResourceDictionary Source="/Tessera.UI;component/Theme/Glyphs.xaml"/>
     </ResourceDictionary.MergedDictionaries>
 
     <FontFamily x:Key="Glyphs">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>

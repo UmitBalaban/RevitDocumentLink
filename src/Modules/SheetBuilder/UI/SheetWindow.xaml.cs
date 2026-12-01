@@ -19,7 +19,7 @@ public partial class SheetWindow : Window
     {
         InitializeComponent();
         ThemeManager.Register(this);
-        Title = $"DocumentLink {AddinInfo.Version} – Sheets (Revit {AddinInfo.RevitVersion})";
+        Title = $"Tessera {AddinInfo.Version} – Sheets (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Sheets · {AddinInfo.Version}";
         _active = _vm;
         foreach (var m in new[] { _vm, _placeholders })
@@ -192,7 +192,7 @@ public partial class SheetWindow : Window
     {
         var pending = _vm.PendingCount + _vm.SheetViews.PendingCount + _vm.Revisions.PendingCount + _placeholders.PendingCount;
         if (pending > 0 &&
-            MessageBox.Show(this, $"{pending} staged changes are not applied. Close anyway?", "DocumentLink",
+            MessageBox.Show(this, $"{pending} staged changes are not applied. Close anyway?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

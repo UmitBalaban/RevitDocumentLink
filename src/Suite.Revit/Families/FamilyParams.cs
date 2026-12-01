@@ -250,7 +250,7 @@ public static class FamilyParams
             _file = app.OpenSharedParameterFile() ?? throw new InvalidOperationException($"Revit can't open '{path}'.");
         }
 
-        /// <summary>Definition with the parameter's GUID (or name in group "DocumentLink"); created when missing.</summary>
+        /// <summary>Definition with the parameter's GUID (or name in group "Tessera"); created when missing.</summary>
         public ExternalDefinition GetOrCreate(FamilyParamDef d)
         {
             var guid = System.Guid.TryParse(d.Guid, out var g) ? g : (Guid?)null;
@@ -261,7 +261,7 @@ public static class FamilyParams
                         if (e.GetDataType().TypeId != d.DataType) throw new InvalidOperationException($"'{e.Name}' exists in the shared file with another data type");
                         return e;
                     }
-            var group = _file.Groups.get_Item("DocumentLink") ?? _file.Groups.Create("DocumentLink");
+            var group = _file.Groups.get_Item("Tessera") ?? _file.Groups.Create("Tessera");
             var opt = new ExternalDefinitionCreationOptions(d.Name, new ForgeTypeId(d.DataType));
             if (guid is not null) opt.GUID = guid.Value;
             return (ExternalDefinition)group.Definitions.Create(opt);

@@ -7,7 +7,7 @@ namespace DocumentLink.FamilyManager;
 /// <summary>Module 5: rename families and types, worksets, family library, health (docs/suite/40).</summary>
 public sealed class FamilyManagerModule : IModule
 {
-    private const string AssemblyName = "DocumentLink.FamilyManager";
+    private const string AssemblyName = "Tessera.FamilyManager";
     private PushButton? _button;
 
     public string Name => "Families";

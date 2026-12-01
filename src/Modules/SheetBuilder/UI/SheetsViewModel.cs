@@ -276,7 +276,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     private void NewFromTemplate()
     {
         var sheets = Rows.Where(r => !r.IsNew).Select(r => r.Info).ToList();
-        if (sheets.Count == 0) { MessageBox.Show(Owner?.Invoke(), "There is no sheet yet to use as a template. Create an empty sheet first.", "DocumentLink"); return; }
+        if (sheets.Count == 0) { MessageBox.Show(Owner?.Invoke(), "There is no sheet yet to use as a template. Create an empty sheet first.", "Tessera"); return; }
         var req = SheetCopyDialog.Ask(Owner?.Invoke(), SheetCopyDialog.Mode.FromTemplate, "New sheets from a template sheet", sheets, TitleBlockChoices,
             _selected.FirstOrDefault(r => !r.IsNew)?.Info);
         if (req is null) return;
@@ -328,7 +328,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     private void Duplicate()
     {
         var sources = _selected.Where(r => !r.IsNew).ToList();
-        if (sources.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select the sheets to duplicate.", "DocumentLink"); return; }
+        if (sources.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select the sheets to duplicate.", "Tessera"); return; }
         if (IsPlaceholders)
         {
             var count = AskCount($"Duplicate {sources.Count} placeholders", "Copies of each placeholder:");
@@ -349,7 +349,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     private void ConvertToSheets()
     {
         var rows = _selected.Where(r => !r.IsNew && r.State != RowState.ToDelete).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select the placeholders to convert.", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select the placeholders to convert.", "Tessera"); return; }
         var req = SheetCopyDialog.Ask(Owner?.Invoke(), SheetCopyDialog.Mode.Convert, $"Convert {rows.Count} placeholders to sheets", TemplateSheets?.Invoke() ?? Array.Empty<SheetInfo>(), TitleBlockChoices);
         if (req is null) return;
         foreach (var r in rows) { r.ConvertOptions = req.Options; r.Convert = $"{req.SourceId}|{req.TitleBlock}"; }
@@ -516,7 +516,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     public async Task SetColumnsAsync(IReadOnlyList<string> columns)
     {
         if (columns.SequenceEqual(_columns)) return;
-        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the {(IsPlaceholders ? "placeholders" : "sheets")}; {PendingCount} staged changes are lost. Continue?", "DocumentLink",
+        if (PendingCount > 0 && MessageBox.Show(Owner?.Invoke(), $"Changing columns reloads the {(IsPlaceholders ? "placeholders" : "sheets")}; {PendingCount} staged changes are lost. Continue?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         _columns = columns.ToList();
         RememberedColumns[IsPlaceholders ? 1 : 0].Clear();
@@ -598,7 +598,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     private async Task AddToSetAsync()
     {
         var rows = _selected.Where(r => !r.IsNew).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select sheets first.", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Select sheets first.", "Tessera"); return; }
         var existing = _sets.Where(s => s.Kind == NamedSet.SheetKind).Select(s => s.Name).ToList();
         var name = ChoiceDialog.AskText(Owner?.Invoke(), "Add to set", $"Set name for {rows.Count} sheets (existing: {(existing.Count == 0 ? "none" : string.Join(", ", existing))}). A new name creates the set.",
             SetFilter != AnySet && !SetFilter.StartsWith(PrintPrefix) ? SetFilter : "", "Add", s => s.Trim().Length == 0 ? "Enter a name." : s.StartsWith(PrintPrefix) ? "Choose another name." : null);
@@ -612,9 +612,9 @@ public sealed partial class SheetsViewModel : ObservableObject
     [RelayCommand]
     private async Task RemoveFromSetAsync()
     {
-        if (SetFilter.StartsWith(PrintPrefix)) { MessageBox.Show(Owner?.Invoke(), "Print sets are changed with 'Save as print set'.", "DocumentLink"); return; }
+        if (SetFilter.StartsWith(PrintPrefix)) { MessageBox.Show(Owner?.Invoke(), "Print sets are changed with 'Save as print set'.", "Tessera"); return; }
         var set = FindSet(SetFilter);
-        if (set is null) { MessageBox.Show(Owner?.Invoke(), "Choose the set in the set filter first.", "DocumentLink"); return; }
+        if (set is null) { MessageBox.Show(Owner?.Invoke(), "Choose the set in the set filter first.", "Tessera"); return; }
         foreach (var r in _selected) set.UniqueIds.Remove(r.Info.UniqueId);
         await SaveSetsAsync($"{_selected.Count} sheets removed from '{set.Name}'.");
     }
@@ -624,7 +624,7 @@ public sealed partial class SheetsViewModel : ObservableObject
     {
         var set = SetFilter.StartsWith(PrintPrefix) ? null : FindSet(SetFilter);
         if (set is null) return;
-        if (MessageBox.Show(Owner?.Invoke(), $"Delete the set '{set.Name}'? The sheets stay.", "DocumentLink", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(Owner?.Invoke(), $"Delete the set '{set.Name}'? The sheets stay.", "Tessera", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         _sets.Remove(set);
         await SaveSetsAsync($"Set '{set.Name}' deleted.");
     }
@@ -676,7 +676,7 @@ public sealed partial class SheetsViewModel : ObservableObject
         var pending = Rows.Where(r => r.State is RowState.ToCreate or RowState.ToDuplicate or RowState.Modified or RowState.ToDelete).ToList();
         if (pending.Count == 0)
         {
-            MessageBox.Show(Owner?.Invoke(), Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors (see the ! column)." : "Nothing to apply.", "DocumentLink");
+            MessageBox.Show(Owner?.Invoke(), Rows.Any(r => r.State == RowState.Error) ? "Nothing to apply – some rows have errors (see the ! column)." : "Nothing to apply.", "Tessera");
             return;
         }
         var deletes = pending.Where(r => r.State == RowState.ToDelete).ToList();
@@ -685,7 +685,7 @@ public sealed partial class SheetsViewModel : ObservableObject
             var unplaced = deletes.SelectMany(r => r.Info.PlacedViews).Distinct().ToList();
             var msg = $"{deletes.Count} sheets are DELETED." + (unplaced.Count == 0 ? "" :
                 $"\n\nThese {unplaced.Count} views become unplaced (they are not deleted):\n" + string.Join("\n", unplaced.Take(15)) + (unplaced.Count > 15 ? $"\n… and {unplaced.Count - 15} more" : ""));
-            if (MessageBox.Show(Owner?.Invoke(), msg + "\n\nEverything is one Undo step. Continue?", "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+            if (MessageBox.Show(Owner?.Invoke(), msg + "\n\nEverything is one Undo step. Continue?", "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         }
 
         var changes = pending.Select(r => r.ToChange()).ToList();
@@ -709,6 +709,6 @@ public sealed partial class SheetsViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

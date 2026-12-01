@@ -83,7 +83,7 @@ public sealed class ParamInfo
         ParamOrigin.BuiltIn => $"Built-in · {Key.Id}",
         ParamOrigin.Shared => $"Shared · {Key.Id}",
         ParamOrigin.ProjectOrFamily => IsProjectParameter ? "Project" : "Family",
-        _ => "DocumentLink",
+        _ => "Tessera",
     };
 }
 

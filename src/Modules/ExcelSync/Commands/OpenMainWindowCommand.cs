@@ -18,7 +18,7 @@ public class OpenMainWindowCommand : IExternalCommand
         {
             if (commandData.Application.ActiveUIDocument?.Document is null)
             {
-                TaskDialog.Show("DocumentLink", "Open a project first.");
+                TaskDialog.Show("Tessera", "Open a project first.");
                 return Result.Cancelled;
             }
 

@@ -197,7 +197,7 @@ public sealed partial class RevisionsViewModel : ObservableObject
     private async Task ApplyAsync()
     {
         var changed = Rows.Where(r => r.IsChanged).Select(r => r.Sheet).ToList();
-        if (changed.Count == 0) { MessageBox.Show(_owner(), "Nothing to apply.", "DocumentLink"); return; }
+        if (changed.Count == 0) { MessageBox.Show(_owner(), "Nothing to apply.", "Tessera"); return; }
         Status = $"Applying {changed.Count} sheets…";
         try
         {
@@ -213,6 +213,6 @@ public sealed partial class RevisionsViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

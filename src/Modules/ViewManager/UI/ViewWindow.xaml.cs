@@ -14,7 +14,7 @@ public partial class ViewWindow : Window
     {
         InitializeComponent();
         ThemeManager.Register(this);
-        Title = $"DocumentLink {AddinInfo.Version} – Views (Revit {AddinInfo.RevitVersion})";
+        Title = $"Tessera {AddinInfo.Version} – Views (Revit {AddinInfo.RevitVersion})";
         TitleText.Text = $"Views · {AddinInfo.Version}";
         _vm.Owner = () => this;
         _vm.ColumnsChanged += BuildParamColumns;
@@ -100,7 +100,7 @@ public partial class ViewWindow : Window
     private void Close_Click(object sender, RoutedEventArgs e)
     {
         if (_vm.PendingCount + _vm.Templates.PendingCount + _vm.Ranges.PendingCount > 0 &&
-            MessageBox.Show(this, $"{_vm.PendingCount + _vm.Templates.PendingCount + _vm.Ranges.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
+            MessageBox.Show(this, $"{_vm.PendingCount + _vm.Templates.PendingCount + _vm.Ranges.PendingCount} staged changes are not applied. Close anyway?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
             return;
         Close();

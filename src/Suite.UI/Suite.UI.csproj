@@ -2,7 +2,7 @@
   <Import Project="..\Revit.props" />
   <PropertyGroup>
     <RootNamespace>DocumentLink.UI</RootNamespace>
-    <AssemblyName>DocumentLink.UI</AssemblyName>
+    <AssemblyName>Tessera.UI</AssemblyName>
     <UseWPF>true</UseWPF>
   </PropertyGroup>
   <ItemGroup>

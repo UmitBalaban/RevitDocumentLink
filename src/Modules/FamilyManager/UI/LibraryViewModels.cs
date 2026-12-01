@@ -89,7 +89,7 @@ public sealed partial class LibraryState : ObservableObject
     private void RemoveLibrary()
     {
         if (Selected is null) return;
-        if (MessageBox.Show(Owner?.Invoke(), $"Remove library '{Selected.Name}' from the list?\n\nNo files are deleted.", "DocumentLink",
+        if (MessageBox.Show(Owner?.Invoke(), $"Remove library '{Selected.Name}' from the list?\n\nNo files are deleted.", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         Libraries.Remove(Selected);
         Selected = Libraries.FirstOrDefault();
@@ -221,10 +221,10 @@ public sealed partial class LibraryExportViewModel : ObservableObject
     [RelayCommand]
     private async Task ExportAsync()
     {
-        if (Library.Selected is null) { MessageBox.Show(Owner?.Invoke(), "Add a library folder first.", "DocumentLink"); return; }
+        if (Library.Selected is null) { MessageBox.Show(Owner?.Invoke(), "Add a library folder first.", "Tessera"); return; }
         Plan();
         var rows = Rows.Where(r => r.IsChecked && r.Plan is not null).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Tick the families to export.", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Tick the families to export.", "Tessera"); return; }
         var s = Library.ToSettings();
         var root = Library.Selected!;
         _cts = new CancellationTokenSource();
@@ -280,7 +280,7 @@ public sealed partial class LibraryExportViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }
 
@@ -394,7 +394,7 @@ public sealed partial class LibraryImportViewModel : ObservableObject
     private async Task LoadFamiliesAsync()
     {
         var rows = Rows.Where(r => r.IsChecked).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Tick the families to load.", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner?.Invoke(), "Tick the families to load.", "Tessera"); return; }
         var policy = Policy;
         _cts = new CancellationTokenSource();
         IsRunning = true;
@@ -447,6 +447,6 @@ public sealed partial class LibraryImportViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner?.Invoke(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

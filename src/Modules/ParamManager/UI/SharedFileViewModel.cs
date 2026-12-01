@@ -107,10 +107,10 @@ public sealed partial class SharedFileViewModel : ObservableObject
         var path = _owner.SharedFile;
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
-            MessageBox.Show(Owner, "Choose an existing shared parameter file in the title bar first.", "DocumentLink");
+            MessageBox.Show(Owner, "Choose an existing shared parameter file in the title bar first.", "Tessera");
             return;
         }
-        if (PendingCount > 0 && MessageBox.Show(Owner, $"{PendingCount} unsaved edits are lost. Load anyway?", "DocumentLink",
+        if (PendingCount > 0 && MessageBox.Show(Owner, $"{PendingCount} unsaved edits are lost. Load anyway?", "Tessera",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         try
         {
@@ -201,8 +201,8 @@ public sealed partial class SharedFileViewModel : ObservableObject
     [RelayCommand]
     private void Add()
     {
-        if (_file is null) { MessageBox.Show(Owner, "Load a file first.", "DocumentLink"); return; }
-        var group = GroupFilter != AllGroups ? GroupFilter : GroupNames.FirstOrDefault() ?? "DocumentLink";
+        if (_file is null) { MessageBox.Show(Owner, "Load a file first.", "Tessera"); return; }
+        var group = GroupFilter != AllGroups ? GroupFilter : GroupNames.FirstOrDefault() ?? "Tessera";
         var text = Lookups.DataTypes.FirstOrDefault(d => d.Label == "Text")?.Id ?? "TEXT";
         var n = 1;
         while (Rows.Any(r => r.Name == $"New Parameter {n}")) n++;
@@ -246,7 +246,7 @@ public sealed partial class SharedFileViewModel : ObservableObject
                   "Revit identifies shared parameters by GUID. Projects, families and schedules that use the old GUID " +
                   "will NOT recognise the new one – their data stays with the old definition." +
                   (bound > 0 ? $"\n\n{bound} of them are bound in the open project." : "");
-        if (MessageBox.Show(Owner, msg, "DocumentLink – new GUID", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(Owner, msg, "Tessera – new GUID", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         foreach (var r in _selected) r.Guid = System.Guid.NewGuid().ToString();
     }
 
@@ -275,7 +275,7 @@ public sealed partial class SharedFileViewModel : ObservableObject
     private void RenameGroup()
     {
         var old = GroupFilter != AllGroups ? GroupFilter : _selected.FirstOrDefault()?.GroupName;
-        if (string.IsNullOrEmpty(old)) { MessageBox.Show(Owner, "Pick a group in the group filter first.", "DocumentLink"); return; }
+        if (string.IsNullOrEmpty(old)) { MessageBox.Show(Owner, "Pick a group in the group filter first.", "Tessera"); return; }
         var name = ChoiceDialog.AskText(Owner, "Rename group", $"New name for group '{old}':", old!, "Rename",
             s => s.Trim().Length == 0 ? "Enter a name." : GroupNames.Contains(s.Trim()) && s.Trim() != old ? "That group exists – use Move to group." : null);
         if (name is null || name.Trim() == old) return;
@@ -316,7 +316,7 @@ public sealed partial class SharedFileViewModel : ObservableObject
         if (_file is null || path.Length == 0) return;
         Revalidate();
         var errors = Rows.Count(r => r.State == RowState.Error);
-        if (errors > 0) { MessageBox.Show(Owner, $"{errors} rows have errors (see the ! column). Fix them before saving.", "DocumentLink"); return; }
+        if (errors > 0) { MessageBox.Show(Owner, $"{errors} rows have errors (see the ! column). Fix them before saving.", "Tessera"); return; }
         try
         {
             var file = BuildFile();
@@ -329,7 +329,7 @@ public sealed partial class SharedFileViewModel : ObservableObject
             if (count is null)
             {
                 if (backup is not null) File.Copy(backup, path, true);
-                MessageBox.Show(Owner, "Revit could not read the saved file – the previous version was restored.", "DocumentLink",
+                MessageBox.Show(Owner, "Revit could not read the saved file – the previous version was restored.", "Tessera",
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
@@ -356,7 +356,7 @@ public sealed partial class SharedFileViewModel : ObservableObject
             var p = r.Source?.Clone() ?? new SpParam();
             p.Guid = System.Guid.Parse(r.Guid!);
             p.Name = r.Name ?? "";
-            p.GroupId = f.GetOrAddGroup(r.GroupName ?? "DocumentLink").Id;
+            p.GroupId = f.GetOrAddGroup(r.GroupName ?? "Tessera").Id;
             p.DataType = r.Source is not null && r.DataType == (_tokenToSpec.TryGetValue(r.Token, out var s) ? s : r.Token)
                 ? r.Token
                 : _specToToken.TryGetValue(r.DataType ?? "", out var t) ? t : r.DataType ?? "TEXT";
@@ -373,6 +373,6 @@ public sealed partial class SharedFileViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner, $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner, $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

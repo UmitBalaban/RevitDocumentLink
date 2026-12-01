@@ -21,7 +21,7 @@ public static class WorkbookWriter
 {
     private const string SheetKeyPrefix = "sheet:";
 
-    /// <summary>Data sheets of an existing DocumentLink-or-other workbook that the export would collide with.</summary>
+    /// <summary>Data sheets of an existing Tessera-or-other workbook that the export would collide with.</summary>
     public static List<string> Conflicts(string path, IEnumerable<string> sheetNames)
     {
         if (!File.Exists(path)) return new();
@@ -246,7 +246,7 @@ public static class WorkbookWriter
         ParamOrigin.BuiltIn => "Built-in",
         ParamOrigin.Shared => "Shared",
         ParamOrigin.ProjectOrFamily => p.IsProjectParameter ? "Project" : "Family",
-        _ => "DocumentLink",
+        _ => "Tessera",
     };
 
     private static void SetValue(IXLCell cell, object? v)
@@ -291,7 +291,7 @@ public static class WorkbookWriter
         ws.Position = 1;
         string[] lines =
         {
-            "DocumentLink – Revit data workbook",
+            "Tessera – Revit data workbook",
             $"Model: {o.DocumentTitle}    Revit {o.RevitVersion}    Exported: {DateTime.Now:yyyy-MM-dd HH:mm}",
             "",
             "Colour legend",
@@ -308,7 +308,7 @@ public static class WorkbookWriter
             "  • Cells with a dropdown only accept values from their list.",
             "  • You may delete, sort and filter rows, and add your own sheets.",
             "",
-            "Import back: Revit → DocumentLink → Excel Sync → Import…",
+            "Import back: Revit → Tessera → Excel Sync → Import…",
         };
         for (int i = 0; i < lines.Length; i++) ws.Cell(i + 1, 1).Value = lines[i];
         ws.Cell(1, 1).Style.Font.Bold = true;

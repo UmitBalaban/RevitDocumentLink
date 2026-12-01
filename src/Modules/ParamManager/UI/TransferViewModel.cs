@@ -156,7 +156,7 @@ public sealed partial class TransferViewModel : ObservableObject
     private void RenameChecked()
     {
         var rows = Params.Where(p => p.IsChecked && p.CanRename).ToList();
-        if (rows.Count == 0) { MessageBox.Show(Owner, "Tick family parameters to rename (shared parameters keep their name).", "DocumentLink"); return; }
+        if (rows.Count == 0) { MessageBox.Show(Owner, "Tick family parameters to rename (shared parameters keep their name).", "Tessera"); return; }
         var rule = RenameDialog.Ask(Owner, $"Rename {rows.Count} copies", rows.Select(r => r.TargetName).ToList());
         if (rule is null) return;
         foreach (var r in rows) r.TargetName = rule.Apply(r.TargetName);
@@ -208,14 +208,14 @@ public sealed partial class TransferViewModel : ObservableObject
         var targets = Targets.Where(t => t.IsChecked && t.Item.Id != Source?.Item.Id).Select(t => t.Item).ToList();
         if (ps.Count == 0 || targets.Count == 0)
         {
-            MessageBox.Show(Owner, "Tick at least one parameter and one destination family.", "DocumentLink");
+            MessageBox.Show(Owner, "Tick at least one parameter and one destination family.", "Tessera");
             return;
         }
         var bad = ps.Where(p => Core.Naming.NameRules.Check(p.TargetName).Length > 0).Select(p => p.TargetName).ToList();
-        if (bad.Count > 0) { MessageBox.Show(Owner, $"Invalid names: {string.Join(", ", bad)}", "DocumentLink"); return; }
+        if (bad.Count > 0) { MessageBox.Show(Owner, $"Invalid names: {string.Join(", ", bad)}", "Tessera"); return; }
         if (MessageBox.Show(Owner, $"Add {ps.Count} parameters to {targets.Count} families?\n\nEach family is opened, edited and loaded back " +
                 "(values in the project are kept). Cancel stops after the current family; finished families stay loaded.",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
 
         _cts = new CancellationTokenSource();
         IsRunning = true;
@@ -269,6 +269,6 @@ public sealed partial class TransferViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(Owner, $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(Owner, $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

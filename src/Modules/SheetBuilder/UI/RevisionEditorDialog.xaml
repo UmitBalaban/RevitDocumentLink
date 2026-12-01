@@ -1,14 +1,14 @@
 <Window x:Class="DocumentLink.SheetBuilder.UI.RevisionEditorDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="DocumentLink – Revisions" Width="980" Height="520" MinWidth="700" MinHeight="300" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner"
+        Title="Tessera – Revisions" Width="980" Height="520" MinWidth="700" MinHeight="300" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Surface}" FontFamily="Segoe UI" FontSize="12" Foreground="{DynamicResource Text}" ShowInTaskbar="False">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Colors.Light.xaml"/>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Theme.xaml"/>
-                <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Grid.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Colors.Light.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Theme.xaml"/>
+                <ResourceDictionary Source="/Tessera.UI;component/Theme/Grid.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <Style x:Key="CellCombo" TargetType="ComboBox">
                 <Setter Property="BorderThickness" Value="0"/>

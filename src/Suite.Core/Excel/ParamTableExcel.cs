@@ -80,7 +80,7 @@ public static class ParamTableExcel
         foreach (var cell in ws.Row(1).CellsUsed()) cols[cell.GetString().Trim()] = cell.Address.ColumnNumber;
         if (!cols.ContainsKey("Name") || !cols.ContainsKey("Data Type"))
         {
-            problems.Add($"Sheet '{ws.Name}' has no 'Name' and 'Data Type' columns – is this a DocumentLink parameters workbook?");
+            problems.Add($"Sheet '{ws.Name}' has no 'Name' and 'Data Type' columns – is this a Tessera parameters workbook?");
             return new List<ParamDef>();
         }
 
@@ -97,7 +97,7 @@ public static class ParamTableExcel
             var d = new ParamDef
             {
                 Name = name,
-                SharedGroup = Or(Get(r, "Shared Group"), "DocumentLink"),
+                SharedGroup = Or(Get(r, "Shared Group"), "Tessera"),
                 Guid = Get(r, "GUID"),
                 Description = Get(r, "Description"),
                 IsInstance = !string.Equals(Get(r, "Instance/Type"), Type, StringComparison.OrdinalIgnoreCase),

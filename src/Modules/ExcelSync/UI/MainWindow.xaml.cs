@@ -37,7 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Current = this;
         Closed += (_, _) => { if (Current == this) Current = null; };
-        Title = $"DocumentLink {AddinInfo.Version} – Excel Sync (Revit {AddinInfo.RevitVersion})";
+        Title = $"Tessera {AddinInfo.Version} – Excel Sync (Revit {AddinInfo.RevitVersion})";
         VersionText.Text = $"Excel Sync · {AddinInfo.Version} · Revit {AddinInfo.RevitVersion}";
         DataContext = _vm;
 
@@ -58,7 +58,7 @@ public partial class MainWindow : Window
 
     private void UpdateLogo() =>
         Logo.Source = new BitmapImage(new Uri(
-            $"pack://application:,,,/DocumentLink.ExcelSync;component/Resources/Icons/icon_{(ThemeManager.IsDark ? "dark" : "light")}_32.png"));
+            $"pack://application:,,,/Tessera.ExcelSync;component/Resources/Icons/icon_{(ThemeManager.IsDark ? "dark" : "light")}_32.png"));
 
     // ---------- Preview / Edit grid ----------
 
@@ -444,6 +444,8 @@ public partial class MainWindow : Window
         menu.IsOpen = true;
         e.Handled = true;
     }
+
+    private void Guide_Click(object sender, RoutedEventArgs e) { HelpPopup.IsOpen = false; DocumentLink.UI.HelpGuide.Open("excel-sync"); }
 
     private void ProjectStandards_Click(object sender, RoutedEventArgs e)
     {

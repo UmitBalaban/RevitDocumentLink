@@ -128,7 +128,7 @@ public sealed partial class RangeViewModel : ObservableObject
     [RelayCommand]
     private void Stage()
     {
-        if (!RangeRow.TryParse(Amount, out var amount)) { MessageBox.Show(_owner(), $"'{Amount}' is not a number.", "DocumentLink"); return; }
+        if (!RangeRow.TryParse(Amount, out var amount)) { MessageBox.Show(_owner(), $"'{Amount}' is not a number.", "Tessera"); return; }
         var rows = (_selected.Count > 0 ? _selected : RowsView.Cast<RangeRow>().ToList()).Where(r => r.IsEditable || EditTemplates).ToList();
         foreach (var r in rows)
         {
@@ -149,12 +149,12 @@ public sealed partial class RangeViewModel : ObservableObject
     {
         List<RangeChange> changes;
         try { changes = Rows.Where(r => r.State == RowState.Modified).Select(r => r.ToChange()).Where(c => c is not null).Select(c => c!).ToList(); }
-        catch (FormatException ex) { MessageBox.Show(_owner(), ex.Message, "DocumentLink"); return; }
-        if (changes.Count == 0) { MessageBox.Show(_owner(), "Nothing to apply.", "DocumentLink"); return; }
+        catch (FormatException ex) { MessageBox.Show(_owner(), ex.Message, "Tessera"); return; }
+        if (changes.Count == 0) { MessageBox.Show(_owner(), "Nothing to apply.", "Tessera"); return; }
         var viaTemplate = Rows.Count(r => r.State == RowState.Modified && !r.IsEditable);
         if (viaTemplate > 0 && EditTemplates && MessageBox.Show(_owner(),
                 $"{viaTemplate} views are controlled by a template – their templates are changed, which affects every view using them. Continue?",
-                "DocumentLink", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+                "Tessera", MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
         var edit = EditTemplates;
         try
         {
@@ -169,6 +169,6 @@ public sealed partial class RangeViewModel : ObservableObject
     {
         Log.Error(what, ex);
         Status = $"{what}: {ex.Message}";
-        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(_owner(), $"{what}:\n{ex.Message}", "Tessera", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

@@ -87,7 +87,7 @@ public sealed class ProfileBar : StackPanel
             catch (Exception ex)
             {
                 Log.Error("Profile action failed", ex);
-                MessageBox.Show(Window.GetWindow(this), ex.Message, "DocumentLink", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(Window.GetWindow(this), ex.Message, "Tessera", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         };
         return b;
@@ -140,7 +140,7 @@ public sealed class ProfileBar : StackPanel
 
     private void Import()
     {
-        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "DocumentLink profile (*.json)|*.json" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Tessera profile (*.json)|*.json" };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         var p = ModuleProfileStore.Import(_module, dlg.FileName);
         if (ModuleProfileStore.Exists(_module, p.Name))
@@ -157,7 +157,7 @@ public sealed class ProfileBar : StackPanel
     private void Export()
     {
         var p = IsReal ? Capture(Current!.Name) : Capture($"{_module} profile");
-        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "DocumentLink profile (*.json)|*.json", FileName = p.Name + ".json" };
+        var dlg = new Microsoft.Win32.SaveFileDialog { Filter = "Tessera profile (*.json)|*.json", FileName = p.Name + ".json" };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         ModuleProfileStore.Export(p, dlg.FileName);
     }
@@ -165,7 +165,7 @@ public sealed class ProfileBar : StackPanel
     private void Delete()
     {
         if (!IsReal) return;
-        if (MessageBox.Show(Window.GetWindow(this), $"Delete the profile '{Current!.Name}'?", "DocumentLink", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        if (MessageBox.Show(Window.GetWindow(this), $"Delete the profile '{Current!.Name}'?", "Tessera", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
         ModuleProfileStore.Delete(_module, Current!.Name);
         Refresh(null);
     }

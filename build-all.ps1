@@ -1,4 +1,4 @@
-# Builds the DocumentLink suite for every supported Revit version and deploys each to its Addins folder.
+# Builds the Tessera suite for every supported Revit version and deploys each to its Addins folder.
 # Usage:  ./build-all.ps1            (Release, deploy)
 #         ./build-all.ps1 -NoDeploy  (Release, no copy - use while Revit is running)
 param([switch]$NoDeploy)

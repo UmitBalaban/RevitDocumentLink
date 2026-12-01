@@ -11,7 +11,7 @@ namespace DocumentLink.UI;
 public static class ThemeManager
 {
     public const string FollowRevit = "Revit";
-    private const string ColorsPath = "/DocumentLink.UI;component/Theme/Colors.";
+    private const string ColorsPath = "/Tessera.UI;component/Theme/Colors.";
     private static readonly List<Window> Windows = new();
     private static bool _revitIsDark;
 

@@ -10,7 +10,7 @@ public sealed class ParamDef
     /// <summary>New parameters are always shared (the Revit API cannot create plain project parameters).</summary>
     public bool IsShared { get; set; } = true;
     /// <summary>Group in the shared parameter file.</summary>
-    public string SharedGroup { get; set; } = "DocumentLink";
+    public string SharedGroup { get; set; } = "Tessera";
     /// <summary>Empty = a new GUID is generated on Apply.</summary>
     public string Guid { get; set; } = "";
     /// <summary>Spec ForgeTypeId, e.g. "autodesk.spec:spec.string-2.0.0".</summary>

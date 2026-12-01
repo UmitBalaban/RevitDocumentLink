@@ -3,8 +3,8 @@ using Autodesk.Revit.UI;
 namespace DocumentLink.Infrastructure;
 
 /// <summary>
-/// One DocumentLink module (Excel Sync, Sheets, Views, Parameters, Families).
-/// Suite.App creates each module once at startup; the module adds its own panel to the DocumentLink tab.
+/// One Tessera module (Excel Sync, Sheets, Views, Parameters, Families).
+/// Suite.App creates each module once at startup; the module adds its own panel to the Tessera tab.
 /// </summary>
 public interface IModule
 {

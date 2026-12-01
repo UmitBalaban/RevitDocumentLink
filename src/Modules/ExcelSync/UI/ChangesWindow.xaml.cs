@@ -22,7 +22,7 @@ public partial class ChangesWindow : Window
     {
         if (DataContext is ChangesViewModel vm && vm.SelectedCount == 0)
         {
-            MessageBox.Show(this, "No applicable changes are selected.", "DocumentLink");
+            MessageBox.Show(this, "No applicable changes are selected.", "Tessera");
             return;
         }
         DialogResult = true;

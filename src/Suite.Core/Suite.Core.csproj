@@ -2,7 +2,7 @@
   <!-- No Revit types here (unit-tested without Revit). -->
   <PropertyGroup>
     <RootNamespace>DocumentLink</RootNamespace>
-    <AssemblyName>DocumentLink.Core</AssemblyName>
+    <AssemblyName>Tessera.Core</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.104.2" />
