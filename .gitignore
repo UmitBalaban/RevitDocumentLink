@@ -4,3 +4,5 @@ obj/
 *.user
 *.suo
 TestResults/
+tools/comparison/bin/
+tools/comparison/obj/
