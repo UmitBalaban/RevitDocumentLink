@@ -34,14 +34,16 @@ public static class ObjectStyleService
 
     private static ObjectStyleRow Row(Category c, string kind, string category, string sub, Dictionary<long, string> patterns)
     {
-        var cut = c.GetLineWeight(GraphicsStyleType.Cut);
+        // Some categories report 0 or -1 (crop boundaries, viewports, symbols): no editable line weight.
+        static int? W(int? w) => w is >= 1 and <= 16 ? w : null;
+        var cut = W(c.GetLineWeight(GraphicsStyleType.Cut));
         var color = c.LineColor;
         var pid = c.GetLinePatternId(GraphicsStyleType.Projection);
         var hasMaterial = c.CategoryType == CategoryType.Model;
         return new ObjectStyleRow
         {
             Id = c.Id.Id(), Kind = kind, Category = category, Subcategory = sub,
-            Projection = c.GetLineWeight(GraphicsStyleType.Projection),
+            Projection = W(c.GetLineWeight(GraphicsStyleType.Projection)),
             Cut = cut, HasCut = cut is not null,
             Color = color is { IsValid: true } ? ObjectStyleText.Color(color.Red, color.Green, color.Blue) : "",
             Pattern = pid == LinePatternElement.GetSolidPatternId() || pid == ElementId.InvalidElementId ? ObjectStyleText.Solid
