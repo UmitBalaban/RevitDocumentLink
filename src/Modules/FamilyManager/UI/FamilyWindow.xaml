@@ -17,6 +17,7 @@
                 <ResourceDictionary Source="/DocumentLink.UI;component/Theme/Grid.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <local:InverseBoolToVisibility x:Key="NotSharedVis"/>
+            <BooleanToVisibilityConverter x:Key="BoolVis"/>
             <Style x:Key="RowStyle" TargetType="DataGridRow">
                 <Setter Property="Background" Value="{DynamicResource Surface}"/>
                 <Setter Property="ToolTip" Value="{Binding Error}"/>
@@ -40,7 +41,7 @@
                         <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" FontFamily="{StaticResource Glyphs}" FontSize="10" Click="Close_Click" ToolTip="Close"/>
                     </StackPanel>
                     <ui:ProfileBar x:Name="Profiles" DockPanel.Dock="Right" Margin="0,0,16,0" WindowChrome.IsHitTestVisibleInChrome="True"
-                                   Contents="Save profile – rename recipe, kinds, target, scope and the workset rules"/>
+                                   Contents="Save profile – rename recipe, kinds, target, scope, workset rules, libraries and library settings"/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                         <TextBlock Text="&#xE8F1;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="TitleText" Text="Families" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -252,8 +253,144 @@
                         </Border>
                     </Grid>
                 </TabItem>
-                <TabItem Header="Library Export" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in F3"/>
-                <TabItem Header="Library Import" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in F3"/>
+                <!-- ===== Library Export (docs/suite/40 cl. 3) ===== -->
+                <TabItem Header="Library Export" Style="{StaticResource SourceTab}">
+                    <Grid Margin="0,12,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="280" MinWidth="220" MaxWidth="460"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Panel}" DataContext="{Binding Library}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <TextBlock Text="Libraries" ToolTip="Library folders are saved for you and in profiles (team share)"/>
+                                </Border>
+                                <StackPanel DockPanel.Dock="Bottom" Margin="10,8,10,10">
+                                    <TextBlock Text="Export settings" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                                    <CheckBox Content="Folder per category" IsChecked="{Binding GroupByCategory}" Margin="0,2"/>
+                                    <DockPanel Margin="0,4,0,2" ToolTip="Leading parts of the family name (split at _ - space) used as sub-folders, e.g. 2: ARC_Door_Single → ARC\Door\">
+                                        <ComboBox DockPanel.Dock="Right" Width="60" ItemsSource="{Binding Depths}" SelectedItem="{Binding SubfolderDepth}"/>
+                                        <TextBlock Text="Sub-folders from name parts" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock Text="When the file exists" Margin="0,8,0,2" Style="{StaticResource Muted}"/>
+                                    <ComboBox ItemsSource="{Binding Policies}" SelectedItem="{Binding Existing}"/>
+                                    <DockPanel Margin="0,6,0,2" ToolTip="Old files go to _backup\&lt;date time&gt;\ next to the family; older backups are deleted">
+                                        <TextBox DockPanel.Dock="Right" Width="60" Text="{Binding KeepBackups, UpdateSourceTrigger=LostFocus}"/>
+                                        <TextBlock Text="Backups kept per family" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <CheckBox Content="Delete Revit's .0001.rfa files" IsChecked="{Binding DeleteRevitBackups}" Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="10,6,10,0">
+                                    <Button Style="{StaticResource PbButton}" Content="Add…" Command="{Binding AddLibraryCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbGhost}" Content="Remove" Command="{Binding RemoveLibraryCommand}" Margin="0,0,4,0"/>
+                                    <Button Style="{StaticResource PbGhost}" Content="Open folder" Command="{Binding OpenFolderCommand}"/>
+                                </StackPanel>
+                                <ListBox Style="{StaticResource PbList}" ItemsSource="{Binding Libraries}" SelectedItem="{Binding Selected}" Margin="6,6,6,0">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="2,3" ToolTip="{Binding Folder}">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding Folder}" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
+                        <Border Grid.Column="2" Style="{StaticResource Panel}" DataContext="{Binding LibraryExport}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <WrapPanel>
+                                        <ComboBox Width="170" ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" Margin="0,0,4,0"/>
+                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search family, link" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="170" Margin="0,0,12,0"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Check shown" Command="{Binding CheckShownCommand}" CommandParameter="true" Margin="0,0,4,0"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Uncheck shown" Command="{Binding CheckShownCommand}" CommandParameter="false" Margin="0,0,12,0"/>
+                                        <CheckBox Content="Checked only" IsChecked="{Binding CheckedOnly}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <CheckBox Content="Include linked models" IsChecked="{Binding IncludeLinks}" VerticalAlignment="Center"
+                                                  ToolTip="Families of loaded links are exported from the link (read-only source)"/>
+                                    </WrapPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbPrimary}" Command="{Binding ExportCommand}" ToolTip="Saves each ticked family to the selected library">
+                                            <TextBlock><Run Text="Export"/><Run Text=" ("/><Run Text="{Binding CheckedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                        </Button>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbGhost}" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,6,0"
+                                                Visibility="{Binding IsRunning, Converter={StaticResource BoolVis}}"/>
+                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                                <DataGrid ItemsSource="{Binding RowsView}" SelectionMode="Extended">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Width="34">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="110" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="140" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Family" Binding="{Binding Name}" Width="220" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Types" Binding="{Binding Types}" Width="55" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Target folder" Binding="{Binding Target}" Width="200" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="150" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="*" MinWidth="80" IsReadOnly="True"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
+                <!-- ===== Library Import (docs/suite/40 cl. 4) ===== -->
+                <TabItem Header="Library Import" Style="{StaticResource SourceTab}">
+                    <Grid Margin="0,12,0,12" DataContext="{Binding LibraryImport}">
+                        <Border Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <WrapPanel>
+                                        <Button Style="{StaticResource PbButton}" Content="Refresh" Command="{Binding RefreshCommand}" Margin="0,0,8,0"
+                                                ToolTip="Reads all library folders (set on the Library Export tab)"/>
+                                        <ComboBox Width="160" ItemsSource="{Binding LibraryNames}" SelectedItem="{Binding LibraryFilter}" Margin="0,0,4,0"/>
+                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search family, folder" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="190" Margin="0,0,12,0"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Check shown" Command="{Binding CheckShownCommand}" CommandParameter="true" Margin="0,0,4,0"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Uncheck shown" Command="{Binding CheckShownCommand}" CommandParameter="false" Margin="0,0,12,0"/>
+                                        <CheckBox Content="Checked only" IsChecked="{Binding CheckedOnly}" VerticalAlignment="Center"/>
+                                    </WrapPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbPrimary}" Command="{Binding LoadFamiliesCommand}">
+                                            <TextBlock><Run Text="Load"/><Run Text=" ("/><Run Text="{Binding CheckedCount, Mode=OneWay}"/><Run Text=")"/></TextBlock>
+                                        </Button>
+                                        <ComboBox DockPanel.Dock="Right" Width="250" ItemsSource="{Binding Policies}" SelectedItem="{Binding Policy}" Margin="0,0,6,0"
+                                                  ToolTip="What happens when the model already has a family with the same name"/>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbGhost}" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,6,0"
+                                                Visibility="{Binding IsRunning, Converter={StaticResource BoolVis}}"/>
+                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                                <DataGrid ItemsSource="{Binding RowsView}" SelectionMode="Extended">
+                                    <DataGrid.Columns>
+                                        <DataGridTemplateColumn Width="34">
+                                            <DataGridTemplateColumn.CellTemplate>
+                                                <DataTemplate><CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center"/></DataTemplate>
+                                            </DataGridTemplateColumn.CellTemplate>
+                                        </DataGridTemplateColumn>
+                                        <DataGridTextColumn Header="Library" Binding="{Binding Library}" Width="120" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Folder" Binding="{Binding Folder}" Width="200" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Family" Binding="{Binding Name}" Width="230" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Revit" Binding="{Binding SavedIn}" Width="60" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="75" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Modified" Binding="{Binding Modified}" Width="120" IsReadOnly="True"/>
+                                        <DataGridCheckBoxColumn Header="In model" Binding="{Binding InModel, Mode=OneWay}" Width="70" IsReadOnly="True"/>
+                                        <DataGridTextColumn Header="Result" Binding="{Binding Result}" Width="*" MinWidth="80" IsReadOnly="True"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
                 <TabItem Header="Health" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in F4"/>
             </TabControl>
         </DockPanel>

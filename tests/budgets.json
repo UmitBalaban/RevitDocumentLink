@@ -17,5 +17,8 @@
     "SheetViews_ExcelImport_40Views_TwoConflictsFlagged_LayoutAndDuplicate/apply":  10000,
     "Revisions_Excel_Assign3RevisionsTo60Sheets/apply":  5000,
     "Families_Rename_300Types_SwapAndFamily_InOneApply/rename":  15000,
-    "Worksets_ThreeRules_PreviewMatchesResult/apply":  5000
+    "Worksets_ThreeRules_PreviewMatchesResult/apply":  5000,
+    "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/export21":  37000,
+    "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/export21again":  37000,
+    "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/load3":  3000
 }

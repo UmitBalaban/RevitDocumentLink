@@ -82,9 +82,9 @@ var rows = new List<string[]>
     R("Families","FamilyReviser > Edit","Batch rename families / types (find-replace, prefix/suffix, scope, Excel)","Var","Var","0.26.0: + regex, name builder, takas (A↔B), tek Undo","-","",""),
     R("Families","FamilyReviser > Edit","Element IDs to CSV","Var","Var","0.26.0; ayrıca örnekleri Revit'te seçme","-","",""),
     R("Families","FamilyReviser > Worksets","Assign worksets per family, rules (save / open), manage worksets","Var","Var","0.27.0: + begins/ends with, parametre alanı, kural önizlemesi (isabet sayısı)","-","",""),
-    R("Families","FamilyReviser > Export","Export families to repositories (backups, group by category, subfolder depth)","Var","Planlı","F3","Tamamla","P1","L"),
-    R("Families","FamilyReviser > Export","Families of linked models, 259-char path check","Var","Planlı","F3","Tamamla","P2","M"),
-    R("Families","FamilyReviser > Import","Load families from repositories (tree, versions)","Var","Planlı","F3","Tamamla","P1","M"),
+    R("Families","FamilyReviser > Export","Export families to repositories (backups, group by category, subfolder depth)","Var","Var","0.28.0: kütüphane listesi, kategori klasörü, isim parçalarından alt klasör, 4 mevcut-dosya politikası, N yedek, .0001 temizliği","-","",""),
+    R("Families","FamilyReviser > Export","Families of linked models, 259-char path check","Var","Var","0.28.0","-","",""),
+    R("Families","FamilyReviser > Import","Load families from repositories (tree, versions)","Var","Kısmen","0.28.0: düz liste (klasör sütunu + arama), Revit sürümü, modelde var mı, 3 yükleme politikası; ağaç görünümü yok","Tamamla","P3","S"),
     R("Families","FamilyReviser > Health","Health check: warnings, status, file size, Excel, select","Var","Planlı","F4","Tamamla","P2","L"),
 
     R("Suite","SheetLink / SheetGen / ViewManager > Profile","One shared profile system for all modules (network location)","Var","Var","0.22.0: ortak profil çubuğu (Sheets, Views); Excel Sync kendi formatında","-","",""),

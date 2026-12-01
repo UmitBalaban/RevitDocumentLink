@@ -39,3 +39,5 @@
 | 35 | Families window: left panel = categories with counts + kind filter (loadable / system / model groups / assemblies) + scope (whole model / active view / selection). | 2026-12-01 |
 | 36 | Library export default for an existing file: overwrite and move the old file to `_backup\<date>\` (max 10 backups per family). | 2026-12-01 |
 | 37 | Family library folders are set in the window and stored per user (settings), and go into module profiles so a team can share them. | 2026-12-01 |
+| 38 | Library "sub-folder depth" = number of leading family-name parts (split at _ - space) used as sub-folders under the (optional) category folder; the last part always stays the file name. Backups go to `<folder>\_backup\<yyyy-MM-dd HHmmss>\` (time added so two exports on one day don't collide). | 2026-12-01 |
+| 39 | Library Export / Import tabs use flat tables (category / folder columns + search + "checked only") instead of trees; import shows the Revit version each .rfa was saved in. | 2026-12-01 |

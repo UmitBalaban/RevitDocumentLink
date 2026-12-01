@@ -12,6 +12,17 @@ public sealed class FamiliesViewModel : ObservableObject
 {
     public RenameViewModel Rename { get; } = new();
     public WorksetsViewModel Worksets { get; } = new();
+    public LibraryState Library { get; }
+    public LibraryExportViewModel LibraryExport { get; }
+    public LibraryImportViewModel LibraryImport { get; }
+    public bool IsRunning => LibraryExport.IsRunning || LibraryImport.IsRunning;
+
+    public FamiliesViewModel()
+    {
+        Library = new LibraryState();
+        LibraryExport = new LibraryExportViewModel(Library);
+        LibraryImport = new LibraryImportViewModel(Library);
+    }
     public int PendingCount => Rename.PendingCount + Worksets.PendingCount;
 }
 
@@ -27,14 +38,19 @@ public partial class FamilyWindow : Window
         TitleText.Text = $"Families · {AddinInfo.Version}";
         _vm.Rename.Owner = () => this;
         _vm.Worksets.Owner = () => this;
+        _vm.Library.Owner = () => this;
+        _vm.LibraryExport.Owner = () => this;
+        _vm.LibraryImport.Owner = () => this;
         DataContext = _vm;
-        Profiles.Attach("Families", () => { var p = new ModuleProfile(); _vm.Rename.CaptureProfile(p); _vm.Worksets.CaptureProfile(p); return p; },
-            p => { _vm.Rename.ApplyProfile(p); _vm.Worksets.ApplyProfile(p); });
+        Profiles.Attach("Families", () => { var p = new ModuleProfile(); _vm.Rename.CaptureProfile(p); _vm.Worksets.CaptureProfile(p);
+                _vm.Library.CaptureProfile(p); _vm.LibraryExport.CaptureProfile(p); _vm.LibraryImport.CaptureProfile(p); return p; },
+            p => { _vm.Rename.ApplyProfile(p); _vm.Worksets.ApplyProfile(p); _vm.Library.ApplyProfile(p); _vm.LibraryExport.ApplyProfile(p); _vm.LibraryImport.ApplyProfile(p); });
         Loaded += async (_, _) =>
         {
             if (!RevitTask.IsReady) return;
             await _vm.Rename.LoadAsync();
             await _vm.Worksets.LoadAsync();
+            await _vm.LibraryExport.LoadAsync();
             Profiles.LoadLast();
         };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
@@ -60,6 +76,11 @@ public partial class FamilyWindow : Window
 
     private void Close_Click(object sender, RoutedEventArgs e)
     {
+        if (_vm.IsRunning)
+        {
+            MessageBox.Show(this, "A library export or import is running. Press Cancel and wait for the current family to finish.", "DocumentLink");
+            return;
+        }
         if (_vm.PendingCount > 0 &&
             MessageBox.Show(this, $"{_vm.PendingCount} staged changes are not applied. Close anyway?", "DocumentLink",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK)
