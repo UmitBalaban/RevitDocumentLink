@@ -41,7 +41,7 @@
                         <Button Style="{StaticResource CaptionClose}" Content="&#xE8BB;" FontFamily="{StaticResource Glyphs}" FontSize="10" Click="Close_Click" ToolTip="Close"/>
                     </StackPanel>
                     <ui:ProfileBar x:Name="Profiles" DockPanel.Dock="Right" Margin="0,0,16,0" WindowChrome.IsHitTestVisibleInChrome="True"
-                                   Contents="Save profile – rename recipe, kinds, target, scope, workset rules, libraries and library settings"/>
+                                   Contents="Save profile – rename recipe, kinds, target, scope, workset rules, libraries, library settings and health checks"/>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
                         <TextBlock Text="&#xE8F1;" FontFamily="{StaticResource Glyphs}" FontSize="18" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="TitleText" Text="Families" FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -391,7 +391,102 @@
                         </Border>
                     </Grid>
                 </TabItem>
-                <TabItem Header="Health" Style="{StaticResource SourceTab}" IsEnabled="False" ToolTip="Coming in F4"/>
+                <!-- ===== Health (docs/suite/40 cl. 5) ===== -->
+                <TabItem Header="Health" Style="{StaticResource SourceTab}">
+                    <Grid Margin="0,12,0,12" DataContext="{Binding Health}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="330" MinWidth="260" MaxWidth="520"/>
+                            <ColumnDefinition Width="8"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelHeader}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbGhost}" Content="Defaults" Command="{Binding ResetRulesCommand}"
+                                                ToolTip="Back to the default rules (rules are saved in profiles)"/>
+                                        <TextBlock Text="Checks" VerticalAlignment="Center" ToolTip="Results update at once when a rule changes – no new run needed"/>
+                                    </DockPanel>
+                                </Border>
+                                <TextBlock DockPanel.Dock="Bottom" Margin="10,6,10,10" Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                           Text="Always errors: family can't be opened, category not valid, type name not valid."/>
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Rules}" Margin="10,6,10,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,4">
+                                                    <DockPanel>
+                                                        <ComboBox DockPanel.Dock="Right" Width="82" SelectedItem="{Binding Severity}"
+                                                                  ItemsSource="{Binding DataContext.Severities, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,6,0"/>
+                                                    </DockPanel>
+                                                    <TextBox Text="{Binding Value, UpdateSourceTrigger=LostFocus}" Margin="0,3,0,0" ToolTip="{Binding Hint}"
+                                                             Visibility="{Binding HasValue, Converter={StaticResource BoolVis}}"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                        <GridSplitter Grid.Column="1" Width="8" HorizontalAlignment="Stretch" Background="Transparent"/>
+                        <Border Grid.Column="2" Style="{StaticResource Panel}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Top" Style="{StaticResource PanelStrip}">
+                                    <WrapPanel>
+                                        <ComboBox Width="170" ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" Margin="0,0,4,0"/>
+                                        <ComboBox Width="130" ItemsSource="{Binding Statuses}" SelectedItem="{Binding StatusFilter}" Margin="0,0,4,0"/>
+                                        <TextBox Style="{StaticResource PbSearch}" Tag="Search family, type, message" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Width="210" Margin="0,0,12,0"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Reload" Command="{Binding LoadCommand}" Margin="0,0,4,0" ToolTip="Read the family list again (clears results)"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Select instances" Command="{Binding SelectInstancesCommand}" Margin="0,0,4,0"
+                                                ToolTip="Selected rows, or all shown rows when nothing is selected"/>
+                                        <Button Style="{StaticResource PbGhost}" Content="Export to Excel…" Command="{Binding ExportExcelCommand}" ToolTip="Shown rows"/>
+                                    </WrapPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" Style="{StaticResource PanelFooter}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbPrimary}" Content="Run check" Command="{Binding RunCommand}"
+                                                ToolTip="Opens each shown family once (read only); Cancel keeps the results so far"/>
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource PbGhost}" Content="Cancel" Command="{Binding CancelCommand}" Margin="0,0,6,0"
+                                                Visibility="{Binding IsRunning, Converter={StaticResource BoolVis}}"/>
+                                        <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Style="{StaticResource Muted}" TextTrimming="CharacterEllipsis"/>
+                                    </DockPanel>
+                                </Border>
+                                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource Border}" BorderThickness="0,1,0,0" MaxHeight="130">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <TextBox Text="{Binding Details, Mode=OneWay}" IsReadOnly="True" BorderThickness="0" Background="Transparent" TextWrapping="Wrap" Padding="10,6"/>
+                                    </ScrollViewer>
+                                </Border>
+                                <DataGrid x:Name="HealthGrid" ItemsSource="{Binding RowsView}" SelectionMode="Extended" IsReadOnly="True" SelectionChanged="HealthGrid_SelectionChanged">
+                                    <DataGrid.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Select instances in Revit" Command="{Binding SelectInstancesCommand}"/>
+                                        </ContextMenu>
+                                    </DataGrid.ContextMenu>
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow">
+                                            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Status}" Value="Error"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Could not check"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Status}" Value="Warning"><Setter Property="Background" Value="{DynamicResource TypeBg}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="130"/>
+                                        <DataGridTextColumn Header="Family" Binding="{Binding Family}" Width="200"/>
+                                        <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="160"/>
+                                        <DataGridTextColumn Header="Instances" Binding="{Binding Instances}" Width="70"/>
+                                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="95"/>
+                                        <DataGridTextColumn Header="Size" Binding="{Binding Size}" Width="70"/>
+                                        <DataGridTextColumn Header="Messages" Binding="{Binding Summary}" Width="*" MinWidth="160"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+                </TabItem>
             </TabControl>
         </DockPanel>
     </Border>

@@ -15,7 +15,8 @@ public sealed class FamiliesViewModel : ObservableObject
     public LibraryState Library { get; }
     public LibraryExportViewModel LibraryExport { get; }
     public LibraryImportViewModel LibraryImport { get; }
-    public bool IsRunning => LibraryExport.IsRunning || LibraryImport.IsRunning;
+    public HealthViewModel Health { get; } = new();
+    public bool IsRunning => LibraryExport.IsRunning || LibraryImport.IsRunning || Health.IsRunning;
 
     public FamiliesViewModel()
     {
@@ -41,16 +42,18 @@ public partial class FamilyWindow : Window
         _vm.Library.Owner = () => this;
         _vm.LibraryExport.Owner = () => this;
         _vm.LibraryImport.Owner = () => this;
+        _vm.Health.Owner = () => this;
         DataContext = _vm;
         Profiles.Attach("Families", () => { var p = new ModuleProfile(); _vm.Rename.CaptureProfile(p); _vm.Worksets.CaptureProfile(p);
-                _vm.Library.CaptureProfile(p); _vm.LibraryExport.CaptureProfile(p); _vm.LibraryImport.CaptureProfile(p); return p; },
-            p => { _vm.Rename.ApplyProfile(p); _vm.Worksets.ApplyProfile(p); _vm.Library.ApplyProfile(p); _vm.LibraryExport.ApplyProfile(p); _vm.LibraryImport.ApplyProfile(p); });
+                _vm.Library.CaptureProfile(p); _vm.LibraryExport.CaptureProfile(p); _vm.LibraryImport.CaptureProfile(p); _vm.Health.CaptureProfile(p); return p; },
+            p => { _vm.Rename.ApplyProfile(p); _vm.Worksets.ApplyProfile(p); _vm.Library.ApplyProfile(p); _vm.LibraryExport.ApplyProfile(p); _vm.LibraryImport.ApplyProfile(p); _vm.Health.ApplyProfile(p); });
         Loaded += async (_, _) =>
         {
             if (!RevitTask.IsReady) return;
             await _vm.Rename.LoadAsync();
             await _vm.Worksets.LoadAsync();
             await _vm.LibraryExport.LoadAsync();
+            await _vm.Health.LoadAsync();
             Profiles.LoadLast();
         };
         StateChanged += (_, _) => MaximizeButton.Content = WindowState == WindowState.Maximized ? "" : "";
@@ -58,6 +61,7 @@ public partial class FamilyWindow : Window
 
     private void RenameGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Rename.SetSelection(RenameGrid.SelectedItems.OfType<FamilyRow>());
     private void WorksetGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Worksets.SetSelection(WorksetGrid.SelectedItems.OfType<WorksetRow>());
+    private void HealthGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.Health.SetSelection(HealthGrid.SelectedItems.OfType<HealthRow>());
 
     /// <summary>Family names of system families, groups and assemblies can't be edited.</summary>
     private void RenameGrid_BeginningEdit(object? sender, DataGridBeginningEditEventArgs e)

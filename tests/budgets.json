@@ -20,5 +20,6 @@
     "Worksets_ThreeRules_PreviewMatchesResult/apply":  5000,
     "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/export21":  37000,
     "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/export21again":  37000,
-    "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/load3":  3000
+    "Library_Export21Twice_BackupsAndRevitBackupsCleaned_ThenImportPolicies/load3":  3000,
+    "Health_21Families_SeededBrokenFamilyReported/read21":  15000
 }
