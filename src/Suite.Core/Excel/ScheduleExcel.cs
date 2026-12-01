@@ -27,7 +27,7 @@ public sealed class FormattedTable
 /// </summary>
 public static class ScheduleExcel
 {
-    public static void Write(string path, IReadOnlyList<FormattedTable> tables, bool replaceExisting = true)
+    public static void Write(string path, IReadOnlyList<FormattedTable> tables, bool replaceExisting = true, bool removeUnits = false)
     {
         using var wb = File.Exists(path) ? new XLWorkbook(path) : new XLWorkbook();
         var used = new HashSet<string>(wb.Worksheets.Select(w => w.Name), StringComparer.OrdinalIgnoreCase);
@@ -40,19 +40,20 @@ public static class ScheduleExcel
                 else name = Unique(name, used);
             }
             used.Add(name);
-            Fill(wb.AddWorksheet(name), t);
+            Fill(wb.AddWorksheet(name), t, removeUnits);
         }
         wb.SaveAs(path);
     }
 
-    private static void Fill(IXLWorksheet ws, FormattedTable t)
+    private static void Fill(IXLWorksheet ws, FormattedTable t, bool removeUnits)
     {
         for (var r = 0; r < t.Rows.Count; r++)
             for (var c = 0; c < t.Columns && c < t.Rows[r].Length; c++)
             {
                 var src = t.Rows[r][c];
                 var cell = ws.Cell(r + 1, c + 1);
-                cell.SetValue(src.Text);
+                if (removeUnits && r >= t.HeaderRows && Number(src.Text) is { } num) cell.SetValue(num);
+                else cell.SetValue(src.Text);
                 var s = cell.Style;
                 s.Font.Bold = src.Bold;
                 s.Font.Italic = src.Italic;
@@ -90,6 +91,21 @@ public static class ScheduleExcel
             else ws.Column(c + 1).AdjustToContents();
         }
         ws.Protect().AllowElement(XLSheetProtectionElements.FormatColumns | XLSheetProtectionElements.SelectEverything);
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex WithUnit = new(
+        @"^s*([-+]?[0-9][0-9 ',.]*?)s*(mm|cm|dm|m|km|in|ft|'|""|m²|m³|ft²|ft³|SF|CF|°|%|L/s|l/s|m³/h|CFM|GPM|Pa|kPa|W|kW|V|A|kg|t|lb)?s*$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The number in a schedule cell like "3000 mm" or "12.5 m²" (unit symbol dropped); null when the cell isn't a single measured number.</summary>
+    public static double? Number(string text)
+    {
+        var m = WithUnit.Match(text);
+        if (!m.Success) return null;
+        var s = m.Groups[1].Value.Replace(" ", "").Replace("'", "");
+        if (s.Contains(",") && s.Contains(".")) s = s.Replace(",", "");          // 1,250.5
+        else if (s.Contains(",") && !s.Contains(".")) s = s.Replace(",", "."); // 12,5
+        return double.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : null;
     }
 
     private static string SheetName(string name)
