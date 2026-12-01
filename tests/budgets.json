@@ -15,5 +15,6 @@
     "Templates_Transfer_VgFiltersAndDetailLevel_ToFiveTemplates/transfer":  5000,
     "Sheets_FromTemplate_50Sheets_3ViewsWithDetailingAndSchedule/apply":  60000,
     "SheetViews_ExcelImport_40Views_TwoConflictsFlagged_LayoutAndDuplicate/apply":  10000,
-    "Revisions_Excel_Assign3RevisionsTo60Sheets/apply":  5000
+    "Revisions_Excel_Assign3RevisionsTo60Sheets/apply":  5000,
+    "Families_Rename_300Types_SwapAndFamily_InOneApply/rename":  15000
 }

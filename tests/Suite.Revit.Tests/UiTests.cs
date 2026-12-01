@@ -121,3 +121,40 @@ public class RevisionUiTests
         Assert.That(row.IsChanged, Is.False);
     }
 }
+
+public class FamilyUiTests
+{
+    [Test]
+    public void Families_Window_And_RenameRules()
+    {
+        var w = new DocumentLink.FamilyManager.UI.FamilyWindow();
+        Assert.That(w.Title, Does.Contain("Families"));
+        w.Close();
+
+        var vm = new DocumentLink.FamilyManager.UI.RenameViewModel();
+        vm.Load(new[]
+        {
+            new DocumentLink.Core.Models.FamilyTypeInfo { TypeId = 1, Category = "Doors", FamilyId = 10, FamilyName = "Door A", TypeName = "900", Kind = DocumentLink.Core.Models.TypeKind.Loadable },
+            new DocumentLink.Core.Models.FamilyTypeInfo { TypeId = 2, Category = "Doors", FamilyId = 10, FamilyName = "Door A", TypeName = "1000", Kind = DocumentLink.Core.Models.TypeKind.Loadable },
+            new DocumentLink.Core.Models.FamilyTypeInfo { TypeId = 3, Category = "Walls", FamilyName = "Basic Wall", TypeName = "W200", Kind = DocumentLink.Core.Models.TypeKind.System },
+        });
+        vm.Rows[0].Family = "Door B";
+        Assert.That(vm.Rows[1].Family, Is.EqualTo("Door B"), "a family name belongs to every type of the family");
+        vm.Rows[2].Family = "Other";
+        Assert.That(vm.Rows[2].Family, Is.EqualTo("Basic Wall"), "system family names can't change");
+        vm.Rows[1].Type = "900";
+        Assert.That(vm.Rows[1].Error, Does.Contain("twice"));
+        vm.Rows[1].Type = "1000";
+        Assert.That(vm.Rows.All(r => r.Error.Length == 0), Is.True);
+        Assert.That(vm.PendingCount, Is.EqualTo(2));
+
+        var report = vm.ImportExcelRows(new[]
+        {
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Type Id"] = "3", ["Family"] = "X", ["Type"] = "W250" },
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Type Id"] = "99", ["Type"] = "nope" },
+        });
+        Assert.That(vm.Rows[2].Type, Is.EqualTo("W250"));
+        Assert.That(report.Count(r => r.Result == DocumentLink.Core.Staging.ReportResult.Warning), Is.EqualTo(1), "system family name skipped");
+        Assert.That(report.Count(r => r.Result == DocumentLink.Core.Staging.ReportResult.Error), Is.EqualTo(1), "unknown id");
+    }
+}
